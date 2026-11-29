@@ -6,18 +6,18 @@ environment; adding GNN to that environment does not connect it to the study.
 
 ## Dependency boundary
 
-The current [GNN package](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/main/pyproject.toml)
-requires NumPy 2 or later. iTrace's pinned MediaPipe 0.10.21 capture backend
-requires NumPy below 2. These requirements cannot be satisfied in one Python
-environment. The iTrace core supports other NumPy versions, but capture has
-this additional constraint. Do not relax either package's declared requirements
-or replace the capture backend merely to combine installations.
+The [GNN v5.2.1 package](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/v5.2.1/pyproject.toml)
+declares NumPy 2 or later. The current iTrace [lockfile](../uv.lock) resolves
+MediaPipe 1.2.3 with NumPy 2.4.6 or 2.5.5, depending on the interpreter.
+The older MediaPipe 0.10.21 NumPy constraint applies to earlier iTrace
+installations. The current declarations describe each project's own resolved
+environment. A combined installation and capture run would need their own
+verification.
 
 Use each repository's committed lockfile and its own environment. Keep the
 runtime and base interpreter on the intended storage volume, and bind
 `UV_PROJECT_ENVIRONMENT`, `UV_PYTHON`, caches and temporary directories explicitly.
-GNN's `uv.toml` may also require an exact uv version; follow that requirement
-rather than rewriting it to match a workstation's default tool.
+Check GNN's `uv.toml` for the exact uv version to use.
 
 For GNN, compare both package and source versions in its selected environment:
 
