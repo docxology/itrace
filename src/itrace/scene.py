@@ -24,7 +24,15 @@ from .capture import iris_landmarks_to_sample
 from .eyemodel import Camera, blink_landmarks, eye_to_landmarks, projected_pupil_ratio
 from .stats.events import interval_prf
 from .synthetic import minimum_jerk_profile
-from .types import BoolArray, FloatArray, GazeStream, PupilStream, PupilUnit, SessionReport
+from .types import (
+    BoolArray,
+    FloatArray,
+    GazeStream,
+    GazeYAxis,
+    PupilStream,
+    PupilUnit,
+    SessionReport,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,7 +224,7 @@ def closed_loop(
         rec_x = rec_x + rng.normal(0.0, spec.measurement_noise, rec_x.size)
         rec_y = rec_y + rng.normal(0.0, spec.measurement_noise, rec_y.size)
 
-    recovered_gaze = GazeStream(t=scene.t, x=rec_x, y=rec_y)
+    recovered_gaze = GazeStream(t=scene.t, x=rec_x, y=rec_y, y_axis=GazeYAxis.UP)
     raw_pupil = PupilStream(t=scene.t, size=pupil_ratio, unit=PupilUnit.RELATIVE)
     clean_pupil = pupil.interpolate_blinks(raw_pupil)
     report = pipeline.analyze_session(recovered_gaze, clean_pupil)

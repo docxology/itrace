@@ -14,7 +14,7 @@ import pytest
 
 from itrace import detection, saccades
 from itrace.synthetic import gaze_with_saccade
-from itrace.types import GazeStream
+from itrace.types import GazeStream, GazeYAxis
 
 
 def _multi_saccade_stream(
@@ -134,6 +134,17 @@ def test_detect_smooth_pursuit_flags_sustained_moderate_motion() -> None:
     assert len(pursuits) == 1
     assert pursuits[0].duration_s >= 0.5
     assert pursuits[0].mean_velocity_deg_s == pytest.approx(8.0, rel=0.15)
+
+
+def test_smooth_pursuit_uses_the_stream_vertical_axis() -> None:
+    t = np.arange(150, dtype=np.float64) / 60.0
+    y = 8.0 * t
+    (screen,) = detection.detect_smooth_pursuit(GazeStream(t, np.zeros_like(t), y))
+    (pitch,) = detection.detect_smooth_pursuit(
+        GazeStream(t, np.zeros_like(t), y, y_axis=GazeYAxis.UP)
+    )
+    assert screen.direction_deg == pytest.approx(-90.0)
+    assert pitch.direction_deg == pytest.approx(90.0)
 
 
 def test_ivt_edge_and_duration_filters_are_opt_in() -> None:

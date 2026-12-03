@@ -393,6 +393,17 @@ truth-boundary field stating that no bundled real-device validation is claimed.
 
 ## Library
 
+Gaze coordinates default to downward-positive `y`. Landmark samples and the
+3-D scene declare `GazeYAxis.UP` because positive pitch points up. The gaze CSV
+writer adds a `y_axis` column for upward-positive streams and keeps the numeric
+coordinates in their original frame. A `t,x,y` file without an axis column
+uses the screen convention. Full capture records carry the optional
+`gaze_y_axis` field. Both formats replay the declared frame when it is present.
+
+Affine and polynomial calibrations accept `target_y_axis` when applying to a
+stream. The default is the screen convention. The browser calibration targets
+and their calibrated gaze export use upward-positive coordinates.
+
 ```python
 import itrace
 from itrace import pipeline, synthetic

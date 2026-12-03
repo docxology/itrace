@@ -218,7 +218,7 @@ clean `mypy --strict`, all evidenced by real captured command output.
 
 ### Pipeline, IO, CLI, dashboard, figures
 - [x] ISC-46: `pipeline.analyze_session()` runs gaze→events→encoding + pupil→deblink→phase end-to-end on a synthetic recording and returns a structured report
-- [x] ISC-47: `io.read_gaze_csv()` / `io.write_gaze_csv()` round-trip a GazeStream (values equal within float tolerance)
+- [x] ISC-47: Gaze and capture-record CSVs round-trip the measured coordinates and declared vertical axis. Unlabelled gaze CSVs use the screen convention. Synthetic landmark movements recover the upward and downward bearings through CSV replay.
 - [x] ISC-48: `cli` (typer) exposes `demo`, `analyze`, `stats`, `figures`, `record`, `camera-probe`, `live-html`, `dashboard`; `itrace demo` exits 0 and prints recovered event counts
 - [x] ISC-49: `itrace analyze <csv>` writes a JSON report file that parses and contains saccade + pupil sections
 - [x] ISC-50: `dashboard.py` imports streamlit lazily and raises a clear message when absent; a render-figure helper is unit-tested without streamlit

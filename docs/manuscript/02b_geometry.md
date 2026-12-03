@@ -24,9 +24,9 @@ reference to measured interocular distance. Both ratios are invariant when the
 measured numerator and denominator scale together. Perspective can change the
 projected iris offset and corner span by different amounts.
 
-For screen-coordinate streams, the detector negates the downward-positive
-vertical displacement to report $0^\circ$ right and $+90^\circ$ up. The landmark
-adapter returns upward-positive pitch. Feeding that pitch directly into the
-same detector mirrors vertical directions, including in the 3-D scene's event
-report. The iris map rejects nonfinite offsets. Gaze streams can retain missing
-samples for quality diagnostics.
+The detector uses the stream's declared vertical axis to report $0^\circ$ right
+and $+90^\circ$ up. Screen-coordinate streams use downward-positive $y$. The
+landmark adapter and 3-D scene use upward-positive pitch, and their gaze CSVs
+record that convention. Unlabelled `t,x,y` files use the screen convention. The
+iris map rejects nonfinite offsets. Gaze streams can retain missing samples for
+quality diagnostics.

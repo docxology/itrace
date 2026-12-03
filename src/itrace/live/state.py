@@ -15,6 +15,7 @@ from ..calibration import AffineCalibration
 from ..capture import CaptureSample, samples_to_streams, write_capture_records_csv
 from ..config import AnalysisConfig
 from ..reporting import error_session_report_dict, partial_session_report_dict, session_report_dict
+from ..types import GazeYAxis
 
 SESSION_PREFIX = "local_pilot"
 SESSION_ID_RE = re.compile(r"^(?P<prefix>[A-Za-z][A-Za-z0-9_-]*)_(?P<number>\d+)$")
@@ -191,7 +192,8 @@ class LiveState:
         if self.calibration is not None:
             calibrated_path = self.output_dir / "live_gaze_calibrated.csv"
             calibration_path = self.output_dir / "calibration.json"
-            io.write_gaze_csv(self.calibration.apply_stream(gaze), calibrated_path)
+            calibrated_gaze = self.calibration.apply_stream(gaze, target_y_axis=GazeYAxis.UP)
+            io.write_gaze_csv(calibrated_gaze, calibrated_path)
             calibration_path.write_text(json.dumps(self.calibration.to_dict(), indent=2))
             paths["calibrated_gaze_csv"] = str(calibrated_path)
             paths["calibration_json"] = str(calibration_path)

@@ -66,7 +66,7 @@ def test_plot_scanpath_returns_axes_and_inverts_y(tmp_path) -> None:
     ylo, yhi = ax.get_ylim()
     assert ylo > yhi
     assert ax.get_xlabel() != ""
-    assert ax.get_ylabel() != ""
+    assert ax.get_ylabel() == "vertical gaze (deg, screen)"
 
     _png_is_nonempty(ax.figure, tmp_path / "scanpath.png")
 

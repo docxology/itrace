@@ -630,7 +630,7 @@ function drawPolar(data) {
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.lineTo(cx + Math.cos(angle) * radius, cy - Math.sin(angle) * radius);
     ctx.stroke();
   });
   ctx.fillStyle = "#607080";

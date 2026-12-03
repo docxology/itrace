@@ -15,7 +15,7 @@ from itrace.calibration import (
     calibration_error,
     robust_gaze_quality,
 )
-from itrace.types import GazeStream
+from itrace.types import GazeStream, GazeYAxis
 
 FIXTURES = Path(__file__).parent / "fixtures" / "calibration"
 
@@ -46,9 +46,13 @@ def test_affine_calibration_applies_to_gaze_stream() -> None:
     corrected = cal.apply_stream(raw)
 
     assert isinstance(corrected, GazeStream)
+    assert corrected.y_axis is GazeYAxis.DOWN
     assert np.allclose(corrected.t, raw.t)
     assert np.allclose(corrected.x, raw.x + 10.0)
     assert np.allclose(corrected.y, raw.y - 5.0)
+    upward = cal.apply_stream(raw, target_y_axis=GazeYAxis.UP)
+    assert upward.y_axis is GazeYAxis.UP
+    np.testing.assert_array_equal(upward.y, corrected.y)
 
 
 def test_affine_calibration_rejects_underdetermined_or_bad_inputs() -> None:
@@ -187,10 +191,12 @@ def test_interpolate_gaze_gaps_fills_short_bounded_invalid_runs_only() -> None:
         t=np.array([0.0, 0.01, 0.02, 0.03, 0.20]),
         x=np.array([0.0, np.nan, 2.0, 3.0, np.nan]),
         y=np.array([0.0, np.nan, 2.0, 3.0, 4.0]),
+        y_axis=GazeYAxis.UP,
     )
 
     filled = interpolate_gaze_gaps(stream, max_gap_s=0.02)
 
+    assert filled.y_axis is GazeYAxis.UP
     assert np.isfinite(filled.x[1])
     assert filled.x[1] == pytest.approx(1.0)
     assert np.isnan(filled.x[-1])

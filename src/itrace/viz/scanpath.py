@@ -7,7 +7,7 @@ pipeline. Stats/analysis modules must never import this module.
 
 Two families of plots live here:
 
-* **Scanpath** -- fixation centroids drawn in screen coordinates (y down),
+* **Scanpath** -- fixation centroids drawn in their declared coordinate frame,
   sized by dwell time and joined in temporal order, with fixation-transition
   arrows drawn from one centroid to the next.
 * **Microsaccades** -- a polar histogram of microsaccade directions and an
@@ -28,7 +28,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from ..types import Fixation, FloatArray, Microsaccade, Saccade, SessionReport
+from ..types import Fixation, FloatArray, GazeYAxis, Microsaccade, Saccade, SessionReport
 from .palette import FONT_FLOOR, WONG  # single-source Wong (2011) colour-blind-safe palette
 
 # Marker-area scaling for fixation dwell time (points^2 per second).
@@ -58,13 +58,14 @@ def plot_scanpath(
     saccades: list[Saccade],
     *,
     ax: Axes | None = None,
+    y_axis: GazeYAxis = GazeYAxis.DOWN,
 ) -> Axes:
     """Draw a spatial scanpath: dwell-sized fixations joined in temporal order.
 
     Fixation centroids are scattered with marker area proportional to dwell
     time, connected by a line in temporal order, and each consecutive transition
-    is overlaid with an arrow. The y-axis is inverted because
-    the centroids live in screen coordinates (y increases downward).
+    is overlaid with an arrow. The vertical axis follows the declared frame of
+    the centroids.
 
     Parameters
     ----------
@@ -77,22 +78,26 @@ def plot_scanpath(
         an empty list is fine.
     ax:
         Target Axes. A new figure/Axes is created when ``None``.
+    y_axis:
+        Direction of increasing vertical coordinates. Defaults to screen y-down.
 
     Returns
     -------
     matplotlib.axes.Axes
-        The Axes the scanpath was drawn on. The y-axis is inverted and both
-        axes are labelled in degrees.
+        The Axes the scanpath was drawn on. Both axes are labelled in degrees.
 
     Notes
     -----
-    Empty and single-fixation inputs are handled without error: an empty input
-    yields an annotated, inverted, labelled (but data-free) Axes, and a single
-    fixation is scattered with no connecting line or arrows.
+    Empty input yields an annotated Axes with the declared orientation. A
+    single fixation is scattered with no connecting line or arrows.
     """
     ax = _new_axes(ax)
+    screen_y = GazeYAxis(y_axis) is GazeYAxis.DOWN
+    ax.yaxis.set_inverted(screen_y)
     ax.set_xlabel("horizontal gaze (deg)")
-    ax.set_ylabel("vertical gaze (deg, screen)")
+    ax.set_ylabel(
+        "vertical gaze (deg, screen)" if screen_y else "vertical gaze (deg, upward-positive)"
+    )
     ax.set_title("Scanpath")
 
     if not fixations:
@@ -105,7 +110,6 @@ def plot_scanpath(
             transform=ax.transAxes,
             color=WONG[3],
         )
-        ax.invert_yaxis()
         return ax
 
     xs, ys, durs = _fixation_centroids(fixations)
@@ -139,7 +143,6 @@ def plot_scanpath(
         label=label,
     )
     ax.legend(loc="upper right", fontsize=FONT_FLOOR, framealpha=0.88)
-    ax.invert_yaxis()
     return ax
 
 

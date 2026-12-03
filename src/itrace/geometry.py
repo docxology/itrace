@@ -12,7 +12,7 @@ from typing import cast
 
 import numpy as np
 
-from .types import FloatArray
+from .types import FloatArray, GazeYAxis
 
 
 def pix2deg(
@@ -107,11 +107,11 @@ def normalize_by_interocular(
     return out
 
 
-def direction_deg(dx: float, dy_screen: float) -> float:
+def direction_deg(dx: float, dy_screen: float, *, y_axis: GazeYAxis = GazeYAxis.DOWN) -> float:
     """Direction of a displacement in the *gaze* convention (up = +90deg).
 
-    ``dy_screen`` is in screen coordinates (down is positive); it is negated so
-    that an upward movement yields ``+90deg``. Result is wrapped to
-    ``(-180, 180]``.
+    ``dy_screen`` defaults to a downward-positive screen displacement. Supply
+    ``GazeYAxis.UP`` for an upward-positive displacement.
     """
-    return float(np.degrees(np.arctan2(-dy_screen, dx)))
+    dy_up = -dy_screen if GazeYAxis(y_axis) is GazeYAxis.DOWN else dy_screen
+    return float(np.degrees(np.arctan2(dy_up, dx)))
