@@ -37,6 +37,7 @@ from .types import (
     FloatArray,
     GazeSample,
     GazeStream,
+    GazeYAxis,
     PupilSample,
     PupilStream,
     PupilUnit,
@@ -119,10 +120,16 @@ def native_stderr(backend_logs: bool) -> Iterator[None]:
 
 def samples_to_streams(samples: Sequence[CaptureSample]) -> tuple[GazeStream, PupilStream]:
     """Convert capture samples into aligned gaze and pupil streams."""
+    axes = {sample.gaze.y_axis for sample in samples if math.isfinite(sample.gaze.y)}
+    if len(axes) > 1:
+        msg = "capture samples with finite gaze y must share one vertical axis"
+        raise ValueError(msg)
+    fallback_axis = samples[0].gaze.y_axis if len(samples) else GazeYAxis.DOWN
     gaze = GazeStream(
         t=np.array([sample.gaze.t for sample in samples], dtype=np.float64),
         x=np.array([sample.gaze.x for sample in samples], dtype=np.float64),
         y=np.array([sample.gaze.y for sample in samples], dtype=np.float64),
+        y_axis=next(iter(axes), fallback_axis),
     )
     pupil_samples = [sample.pupil for sample in samples if sample.pupil is not None]
     pupil = PupilStream(
@@ -136,6 +143,7 @@ def samples_to_streams(samples: Sequence[CaptureSample]) -> tuple[GazeStream, Pu
 def write_capture_records_csv(samples: Sequence[CaptureSample], out: Path) -> Path:
     """Write full capture records: frame, timing, gaze, pupil proxy, FPS, quality."""
     quality_keys = sorted({key for sample in samples for key in sample.quality})
+    has_y_axis = any(sample.gaze.y_axis is GazeYAxis.UP for sample in samples)
     fieldnames = [
         "frame_index",
         "timestamp_s",
@@ -144,6 +152,7 @@ def write_capture_records_csv(samples: Sequence[CaptureSample], out: Path) -> Pa
         "pupil_size",
         "pupil_unit",
         "fps_estimate_hz",
+        *(["gaze_y_axis"] if has_y_axis else []),
         *[f"quality_{key}" for key in quality_keys],
     ]
     with out.open("w", newline="") as fh:
@@ -159,6 +168,8 @@ def write_capture_records_csv(samples: Sequence[CaptureSample], out: Path) -> Pa
                 "pupil_unit": sample.pupil.unit.value if sample.pupil is not None else "",
                 "fps_estimate_hz": sample.fps_estimate_hz,
             }
+            if has_y_axis:
+                row["gaze_y_axis"] = sample.gaze.y_axis.value
             row.update({f"quality_{key}": sample.quality.get(key, "") for key in quality_keys})
             writer.writerow(row)
     return out
@@ -317,8 +328,7 @@ def _eye_diagnostic(
     offset_x = (iris_center[0] - eye_center[0]) / half_width
     offset_y = (iris_center[1] - eye_center[1]) / half_width
     yaw = float(iris_offset_to_gaze_angle(offset_x, max_angle_deg))
-    # screen-y is down; iris_offset_to_gaze_angle keeps sign, geometry layer
-    # negates for direction. Here pitch is returned in the gaze-up convention.
+    # Convert downward-positive image coordinates to upward-positive pitch.
     pitch = float(-iris_offset_to_gaze_angle(offset_y, max_angle_deg))
     radius = float(np.mean(np.linalg.norm(iris[:, :2] - iris_center[:2], axis=1)))
     return EyeGazeDiagnostic(
@@ -350,7 +360,7 @@ def iris_landmarks_to_sample(
     arr = _landmarks_array(landmarks)
     ryaw, rpitch = _eye_gaze(arr, right_iris, right_corners, max_angle_deg)
     lyaw, lpitch = _eye_gaze(arr, left_iris, left_corners, max_angle_deg)
-    return GazeSample(t=t, x=(ryaw + lyaw) / 2.0, y=(rpitch + lpitch) / 2.0)
+    return GazeSample(t=t, x=(ryaw + lyaw) / 2.0, y=(rpitch + lpitch) / 2.0, y_axis=GazeYAxis.UP)
 
 
 def iris_landmarks_to_binocular_sample(
@@ -377,6 +387,7 @@ def iris_landmarks_to_binocular_sample(
         t=t,
         x=(right.yaw_deg + left.yaw_deg) / 2.0,
         y=(right.pitch_deg + left.pitch_deg) / 2.0,
+        y_axis=GazeYAxis.UP,
     )
     vergence_x = right.yaw_deg - left.yaw_deg
     vertical_disparity = right.pitch_deg - left.pitch_deg
@@ -573,6 +584,7 @@ class WebcamSource:
                             t=webcam_frame.timestamp_s,
                             x=float("nan"),
                             y=float("nan"),
+                            y_axis=GazeYAxis.UP,
                         ),
                         pupil=PupilSample(
                             t=webcam_frame.timestamp_s,

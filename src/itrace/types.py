@@ -9,8 +9,8 @@ Coordinate & unit conventions
   ``y`` increasing *downward* (the standard image/screen convention).
 * **Degrees of visual angle (dva)**: produced by :mod:`itrace.geometry`. Gaze
   *direction* angles use the mathematical convention where ``0deg`` points right
-  and ``+90deg`` points *up* (screen-down is negated on the way in), so a
-  rightward saccade is ``~0deg`` and an upward saccade is ``~90deg``.
+  and ``+90deg`` points *up*. Gaze positions declare which way the vertical
+  coordinate increases. Screen coordinates default to downward-positive.
 * **Time**: seconds (float). Either a monotonic clock or Unix epoch; only
   differences are used.
 * **Pupil size**: always carries an explicit :class:`PupilUnit` — never a bare
@@ -64,6 +64,13 @@ class PupilUnit(StrEnum):
     PIXELS = "pixels"
 
 
+class GazeYAxis(StrEnum):
+    """Direction of increasing vertical gaze coordinates."""
+
+    DOWN = "down"
+    UP = "up"
+
+
 @dataclass(frozen=True, slots=True)
 class GazeSample:
     """A single timestamped gaze position in degrees of visual angle."""
@@ -71,6 +78,10 @@ class GazeSample:
     t: float
     x: float
     y: float
+    y_axis: GazeYAxis = field(default=GazeYAxis.DOWN, kw_only=True)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "y_axis", GazeYAxis(self.y_axis))
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,13 +231,15 @@ class Fixation:
 class GazeStream:
     """Aligned x/y/t gaze arrays in degrees of visual angle.
 
-    Equal length is validated on construction; the arrays are stored as
-    ``float64`` copies so a stream is an immutable snapshot.
+    Equal length is validated on construction. The arrays are stored as
+    ``float64`` copies so a stream is an immutable snapshot. ``y_axis`` states
+    which way ``y`` increases and defaults to the screen convention.
     """
 
     t: FloatArray
     x: FloatArray
     y: FloatArray
+    y_axis: GazeYAxis = field(default=GazeYAxis.DOWN, kw_only=True)
 
     def __post_init__(self) -> None:
         t = _snapshot(self.t)
@@ -244,6 +257,7 @@ class GazeStream:
         object.__setattr__(self, "t", t)
         object.__setattr__(self, "x", x)
         object.__setattr__(self, "y", y)
+        object.__setattr__(self, "y_axis", GazeYAxis(self.y_axis))
 
     def __len__(self) -> int:
         return int(self.t.shape[0])

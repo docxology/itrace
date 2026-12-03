@@ -23,7 +23,7 @@ from .calibration import AffineCalibration, calibration_error
 from .capture import CaptureSample, samples_to_streams, write_capture_records_csv
 from .reporting import error_session_report_dict, partial_session_report_dict, session_report_dict
 from .stats.descriptive import session_statistics
-from .types import GazeSample, PupilSample, PupilUnit
+from .types import GazeSample, GazeYAxis, PupilSample, PupilUnit
 
 TRUTH_BOUNDARY = (
     "screen target prompts provide session-specific estimates only; no reference-device "
@@ -322,7 +322,10 @@ def read_capture_records_csv(path: Path) -> list[CaptureSample]:
                 frame_index=int(row["frame_index"]),
                 timestamp_s=timestamp,
                 gaze=GazeSample(
-                    t=timestamp, x=float(row["gaze_x_deg"]), y=float(row["gaze_y_deg"])
+                    t=timestamp,
+                    x=float(row["gaze_x_deg"]),
+                    y=float(row["gaze_y_deg"]),
+                    y_axis=GazeYAxis(row.get("gaze_y_axis", GazeYAxis.DOWN)),
                 ),
                 pupil=pupil,
                 fps_estimate_hz=float(row["fps_estimate_hz"]),

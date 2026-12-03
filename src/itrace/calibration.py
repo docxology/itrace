@@ -14,7 +14,7 @@ from typing import cast
 
 import numpy as np
 
-from .types import FloatArray, GazeStream
+from .types import FloatArray, GazeStream, GazeYAxis
 
 
 def _as_float_vector(name: str, values: Iterable[float]) -> FloatArray:
@@ -109,10 +109,12 @@ class AffineCalibration:
         yc = np.array(self.y_coefficients, dtype=np.float64)
         return design @ xc, design @ yc
 
-    def apply_stream(self, stream: GazeStream) -> GazeStream:
-        """Return a calibrated copy of a :class:`GazeStream`."""
+    def apply_stream(
+        self, stream: GazeStream, *, target_y_axis: GazeYAxis = GazeYAxis.DOWN
+    ) -> GazeStream:
+        """Return calibrated coordinates in the declared target vertical axis."""
         x, y = self.apply(stream.x, stream.y)
-        return GazeStream(t=stream.t, x=x, y=y)
+        return GazeStream(t=stream.t, x=x, y=y, y_axis=target_y_axis)
 
     def to_dict(self) -> dict[str, object]:
         """JSON-friendly calibration record."""
@@ -199,10 +201,12 @@ class PolynomialCalibration:
         yc = np.array(self.y_coefficients, dtype=np.float64)
         return design @ xc, design @ yc
 
-    def apply_stream(self, stream: GazeStream) -> GazeStream:
-        """Return a calibrated copy of a :class:`GazeStream`."""
+    def apply_stream(
+        self, stream: GazeStream, *, target_y_axis: GazeYAxis = GazeYAxis.DOWN
+    ) -> GazeStream:
+        """Return calibrated coordinates in the declared target vertical axis."""
         x, y = self.apply(stream.x, stream.y)
-        return GazeStream(t=stream.t, x=x, y=y)
+        return GazeStream(t=stream.t, x=x, y=y, y_axis=target_y_axis)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -297,4 +301,4 @@ def interpolate_gaze_gaps(stream: GazeStream, *, max_gap_s: float) -> GazeStream
         idx = np.arange(left + 1, right, dtype=np.intp)
         x[idx] = np.interp(stream.t[idx], [stream.t[left], stream.t[right]], [x[left], x[right]])
         y[idx] = np.interp(stream.t[idx], [stream.t[left], stream.t[right]], [y[left], y[right]])
-    return GazeStream(t=stream.t, x=x, y=y)
+    return GazeStream(t=stream.t, x=x, y=y, y_axis=stream.y_axis)

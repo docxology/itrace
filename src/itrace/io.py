@@ -7,28 +7,38 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .types import GazeStream, PupilStream, PupilUnit
+from .types import GazeStream, GazeYAxis, PupilStream, PupilUnit
 
 
 def write_gaze_csv(stream: GazeStream, path: str | Path) -> Path:
-    """Write a gaze stream to ``t,x,y`` CSV. Returns the written path."""
+    """Write ``t,x,y`` and add a ``y_axis`` column for upward-positive gaze."""
     df = pd.DataFrame({"t": stream.t, "x": stream.x, "y": stream.y})
+    if stream.y_axis is GazeYAxis.UP:
+        df["y_axis"] = stream.y_axis.value
     out = Path(path)
     df.to_csv(out, index=False)
     return out
 
 
 def read_gaze_csv(path: str | Path) -> GazeStream:
-    """Read a ``t,x,y`` CSV back into a GazeStream."""
+    """Read ``t,x,y`` with an optional, consistent ``y_axis`` column."""
     df = pd.read_csv(path)
     missing = {"t", "x", "y"} - set(df.columns)
     if missing:
         msg = f"gaze CSV missing columns: {sorted(missing)}"
         raise ValueError(msg)
+    y_axis = GazeYAxis.DOWN
+    if "y_axis" in df.columns and len(df):
+        axes = df["y_axis"]
+        if axes.isna().any() or axes.nunique() != 1:
+            msg = "gaze CSV y_axis column must contain one consistent, non-missing axis"
+            raise ValueError(msg)
+        y_axis = GazeYAxis(axes.iloc[0])
     return GazeStream(
         t=df["t"].to_numpy(dtype=np.float64),
         x=df["x"].to_numpy(dtype=np.float64),
         y=df["y"].to_numpy(dtype=np.float64),
+        y_axis=y_axis,
     )
 
 

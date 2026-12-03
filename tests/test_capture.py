@@ -6,13 +6,16 @@ import base64
 import csv
 import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from itrace import capture, cli, io
+from itrace import capture, cli, experiments, io, pipeline, scene
+from itrace.calibration import AffineCalibration
 from itrace.capture import CaptureSample
-from itrace.types import BinocularGazeSample, GazeSample, PupilUnit
+from itrace.live.state import LiveState
+from itrace.types import BinocularGazeSample, GazeSample, GazeYAxis, PupilUnit
 
 
 def _landmarks_with_iris(offset_x: float) -> np.ndarray:
@@ -154,6 +157,7 @@ def test_capture_samples_write_gaze_and_pupil_csv(tmp_path) -> None:
     gaze = io.read_gaze_csv(gaze_path)
     pupil = io.read_pupil_csv(pupil_path)
     assert len(gaze) == 3
+    assert gaze.y_axis is GazeYAxis.UP
     assert len(pupil) == 3
     assert pupil.unit is PupilUnit.RELATIVE
 
@@ -179,6 +183,68 @@ def test_capture_records_csv_includes_quality_and_timing(tmp_path) -> None:
     assert "gaze_x_deg" in rows[0]
     assert rows[0]["pupil_unit"] == PupilUnit.RELATIVE.value
     assert rows[0]["quality_face_detected"] == "1.0"
+
+
+@pytest.mark.parametrize(("pitch", "bearing"), [(8.0, 90.0), (-8.0, -90.0)])
+def test_landmark_bearing_survives_csv_round_trips(
+    tmp_path: Path, pitch: float, bearing: float
+) -> None:
+    spec = scene.EyeSceneSpec(
+        fixations=(scene.Fixation3D(0.4, 0.0, 0.0), scene.Fixation3D(0.4, 0.0, pitch)),
+        blinks_s=(),
+    )
+    simulated = scene.animate(spec)
+    samples = [
+        capture.iris_landmarks_to_capture_sample(frame, t=float(t), frame_index=i)
+        for i, (t, frame) in enumerate(zip(simulated.t, simulated.landmarks, strict=True))
+    ]
+    assert samples[-1].gaze.y == pytest.approx(pitch, abs=0.2)
+    assert all(sample.gaze.y_axis is GazeYAxis.UP for sample in samples)
+
+    gaze, _ = capture.samples_to_streams(samples)
+    gaze_path = tmp_path / "gaze.csv"
+    cli.write_capture_samples(samples, gaze_path)
+    records_path = capture.write_capture_records_csv(samples, tmp_path / "records.csv")
+    records_gaze, _ = capture.samples_to_streams(experiments.read_capture_records_csv(records_path))
+    assert gaze_path.read_text().splitlines()[0] == "t,x,y,y_axis"
+
+    calibration = AffineCalibration((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 3, 0.0)
+    state = LiveState(output_dir=tmp_path / "export", samples=samples, calibration=calibration)
+    calibrated = io.read_gaze_csv(state.export()["calibrated_gaze_csv"])
+    recovered = scene.closed_loop(spec)
+    assert recovered.report.saccades[0].direction_deg == pytest.approx(bearing)
+    for stream in (
+        gaze,
+        io.read_gaze_csv(gaze_path),
+        records_gaze,
+        recovered.recovered_gaze,
+        calibrated,
+    ):
+        assert stream.y_axis is GazeYAxis.UP
+        np.testing.assert_allclose(stream.y, gaze.y, atol=1e-12)
+        (event,) = pipeline.analyze_gaze(stream).saccades
+        assert event.direction_deg == pytest.approx(bearing)
+
+    legacy_path = tmp_path / "unlabelled.csv"
+    legacy_path.write_text(
+        "\n".join(row.rsplit(",", 1)[0] for row in gaze_path.read_text().splitlines()) + "\n"
+    )
+    unlabelled = io.read_gaze_csv(legacy_path)
+    assert unlabelled.y_axis is GazeYAxis.DOWN
+    np.testing.assert_allclose(unlabelled.y, gaze.y, atol=1e-12)
+    (legacy_event,) = pipeline.analyze_gaze(unlabelled).saccades
+    assert legacy_event.direction_deg == pytest.approx(-bearing)
+
+
+def test_capture_stream_requires_one_axis_for_finite_vertical_samples() -> None:
+    missing = CaptureSample(0, 0.0, GazeSample(0.0, np.nan, np.nan))
+    up = CaptureSample(1, 0.1, GazeSample(0.1, 0.0, 1.0, y_axis=GazeYAxis.UP))
+    down = CaptureSample(2, 0.2, GazeSample(0.2, 0.0, -1.0))
+    stream, _ = capture.samples_to_streams([missing, up])
+    assert stream.y_axis is GazeYAxis.UP
+    assert np.isnan(stream.y[0])
+    with pytest.raises(ValueError, match="one vertical axis"):
+        capture.samples_to_streams([up, down])
 
 
 def test_iris_landmarks_no_mediapipe_imported() -> None:  # ISC-43/ISC-6

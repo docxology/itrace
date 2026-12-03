@@ -181,7 +181,7 @@ def detect_smooth_pursuit(
                 onset_t=float(stream.t[onset]),
                 offset_t=float(stream.t[offset]),
                 mean_velocity_deg_s=float(np.mean(speed[onset : offset + 1])),
-                direction_deg=direction_deg(dx, dy),
+                direction_deg=direction_deg(dx, dy, y_axis=stream.y_axis),
             )
         )
     return pursuits
