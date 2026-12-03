@@ -72,6 +72,32 @@ run, and anonymously verified Zenodo files. Its
 [revision notes](releases/manuscript-2026-10-16.md) separate the manuscript
 archive from the v0.5.0 software release.
 
+## Python 3.15 core profiling
+
+The local interpreter pin is Python 3.15 and the package metadata declares a
+Python 3.11 floor. The hosted core matrix and development-extra jobs above have
+their own interpreter settings. The Linux x86-64 installed-wheel check on CPython
+3.14.10 and 3.15.2 used binary wheels from the committed lock, including NumPy
+2.5.5, SciPy 1.18.1, pandas 3.1.1, and Typer 0.29.3. This check exercised the core
+with generated synthetic inputs. The optional capture, dashboard, figures, and
+web stacks were outside its scope. Use the capture lane's Python 3.12 setting
+for the workflow's capture dependency checks.
+
+CPython 3.15's standard-library sampling and deterministic tracing both
+identified the response-phase fraction calculation in `pupil.response_features`.
+Each of the five labels previously caused a full pass over the selected
+response samples. The calculation now counts selected labels in one pass.
+The phase detector still sees the complete stream, including its history before
+the response window. Only finite samples inside that window contribute to the
+fractions.
+
+The benchmark used three seeded 60-second synthetic sessions at 250 Hz, with
+108 analysis calls per run after warm-up. Across seven alternating baseline and
+candidate runs on CPython 3.15.2, median wall time fell from 2.50 s to 1.99 s with
+the same locked dependencies. The serialized reports for all three sessions
+matched exactly. These times describe the synthetic workload on one Linux
+runner.
+
 ## Numerical contracts
 
 The post-v0.5.0 statistical correction pass adds one-to-one overlap scoring to the
