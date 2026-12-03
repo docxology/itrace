@@ -168,3 +168,21 @@ def test_response_features_report_latency_auc_and_phase_fractions() -> None:
     assert features["baseline_relative_peak_change"] > 0.3
     assert features["phase_fraction_peak"] > 0.0
     assert features["mean_dilation_velocity"] > 0.0
+
+
+def test_response_phase_fractions_keep_prior_samples_and_exclude_invalid_sizes() -> None:
+    stream = PupilStream(
+        t=np.arange(8, dtype=float),
+        size=np.array([1.0, 1.0, 2.0, 1.0, np.nan, 1.0, 2.0, 2.0]),
+    )
+    features = pupil.response_features(
+        stream,
+        baseline_window_s=(0.0, 1.0),
+        response_window_s=(2.0, 6.0),
+    )
+
+    assert features["phase_fraction_dilation"] == 0.25
+    assert features["phase_fraction_constriction"] == 0.25
+    assert features["phase_fraction_peak"] == 0.25
+    assert features["phase_fraction_trough"] == 0.25
+    assert features["phase_fraction_unknown"] == 0.0

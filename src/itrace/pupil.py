@@ -8,10 +8,13 @@ pure function over a :class:`~itrace.types.PupilStream`.
 
 from __future__ import annotations
 
+from collections import Counter
+from itertools import compress
+
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
-from .pupilphase import PhaseDetector
+from .pupilphase import Phase, PhaseDetector
 from .types import BoolArray, FloatArray, PupilStream, validate_timestamps
 
 
@@ -271,9 +274,7 @@ def response_features(
     dil = v_resp[v_resp > 0.0]
     con = v_resp[v_resp < 0.0]
     phases = PhaseDetector().run(stream.size.tolist())
-    phase_names = [phase.value for phase in phases]
-    response_indices = np.flatnonzero(response_mask)
-    denom = float(response_indices.size) if response_indices.size else 1.0
+    phase_counts = Counter(compress(phases, response_mask))
     out = {
         "baseline_size": baseline,
         "response_peak_size": peak,
@@ -283,9 +284,8 @@ def response_features(
         "mean_dilation_velocity": float(np.mean(dil)) if dil.size else 0.0,
         "mean_constriction_velocity": float(np.mean(con)) if con.size else 0.0,
     }
-    for label in ("dilation", "constriction", "peak", "trough", "unknown"):
-        count = sum(1 for idx in response_indices if phase_names[int(idx)] == label)
-        out[f"phase_fraction_{label}"] = float(count / denom)
+    for phase in Phase:
+        out[f"phase_fraction_{phase.value}"] = phase_counts[phase] / rt.size
     return out
 
 
