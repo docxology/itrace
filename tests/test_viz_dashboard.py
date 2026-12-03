@@ -15,7 +15,7 @@ import numpy as np
 
 from itrace import pipeline
 from itrace.synthetic import gaze_fixation_noise, gaze_with_saccade, pupil_sine_with_blink
-from itrace.types import GazeStream
+from itrace.types import GazeStream, GazeYAxis
 from itrace.viz import dashboard
 
 
@@ -56,6 +56,36 @@ def test_session_dashboard_handles_zero_saccades() -> None:
     fig = dashboard.session_dashboard(report, gaze)
     try:
         assert len(fig.axes) >= 6
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("y_axis", [GazeYAxis.DOWN, GazeYAxis.UP])
+@pytest.mark.parametrize("bearing", [90.0, -90.0])
+def test_session_dashboard_scanpath_matches_the_event_bearing(
+    y_axis: GazeYAxis, bearing: float
+) -> None:
+    screen_gaze, _ = gaze_with_saccade(direction_deg=bearing)
+    gaze = screen_gaze
+    if y_axis is GazeYAxis.UP:
+        gaze = GazeStream(screen_gaze.t, screen_gaze.x, -screen_gaze.y, y_axis=y_axis)
+    report = pipeline.analyze_gaze(gaze)
+    (saccade,) = report.saccades
+    assert saccade.direction_deg == pytest.approx(bearing)
+
+    fig = dashboard.session_dashboard(report, gaze)
+    try:
+        fig.canvas.draw()
+        scanpath = next(ax for ax in fig.axes if ax.get_title() == "Scanpath")
+        start, end = scanpath.transData.transform(scanpath.lines[0].get_xydata())
+        assert np.sign(end[1] - start[1]) == np.sign(bearing)
+        assert scanpath.yaxis_inverted() == (y_axis is GazeYAxis.DOWN)
+        label = (
+            "vertical gaze (deg, screen)"
+            if y_axis is GazeYAxis.DOWN
+            else "vertical gaze (deg, upward-positive)"
+        )
+        assert scanpath.get_ylabel() == label
     finally:
         plt.close(fig)
 

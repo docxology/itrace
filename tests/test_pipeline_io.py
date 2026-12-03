@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from itrace import io, pipeline
 from itrace.config import AnalysisConfig, DetectionConfig, PupilConfig
 from itrace.synthetic import gaze_with_saccade, pupil_sine_with_blink
-from itrace.types import SessionReport
+from itrace.types import GazeYAxis, SessionReport
 
 
 def test_analyze_session_end_to_end() -> None:  # ISC-46
@@ -15,8 +18,6 @@ def test_analyze_session_end_to_end() -> None:  # ISC-46
     pstream, _peaks = pupil_sine_with_blink()
     report = pipeline.analyze_session(gaze, pstream)
     assert isinstance(report, SessionReport)
-    import pytest
-
     assert len(report.saccades) == 1
     assert report.saccades[0].amplitude_deg == pytest.approx(truth.amplitude_deg, rel=0.05)
     assert report.scanpath  # non-empty encoded scanpath
@@ -118,9 +119,28 @@ def test_gaze_csv_roundtrip(tmp_path) -> None:  # ISC-47
     path = tmp_path / "gaze.csv"
     io.write_gaze_csv(gaze, path)
     back = io.read_gaze_csv(path)
+    assert path.read_text().splitlines()[0] == "t,x,y"
+    assert back.y_axis is GazeYAxis.DOWN
     assert np.allclose(back.t, gaze.t)
     assert np.allclose(back.x, gaze.x)
     assert np.allclose(back.y, gaze.y)
+
+
+@pytest.mark.parametrize(
+    ("axes", "message"),
+    [
+        (("up", "down"), "one consistent"),
+        (("up", ""), "one consistent"),
+        (("unknown", "unknown"), "not a valid GazeYAxis"),
+    ],
+)
+def test_gaze_csv_rejects_bad_axis_column(
+    tmp_path: Path, axes: tuple[str, str], message: str
+) -> None:
+    path = tmp_path / "gaze.csv"
+    path.write_text(f"t,x,y,y_axis\n0,0,0,{axes[0]}\n1,0,1,{axes[1]}\n")
+    with pytest.raises(ValueError, match=message):
+        io.read_gaze_csv(path)
 
 
 def test_pupil_csv_roundtrip(tmp_path) -> None:
@@ -134,7 +154,6 @@ def test_pupil_csv_roundtrip(tmp_path) -> None:
 
 def test_io_missing_columns(tmp_path) -> None:
     import pandas as pd
-    import pytest
 
     bad = tmp_path / "bad.csv"
     pd.DataFrame({"t": [0.0], "x": [0.0]}).to_csv(bad, index=False)

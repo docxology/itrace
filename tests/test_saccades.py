@@ -9,6 +9,7 @@ from reference_impl import ivt_reference, microsaccade_reference  # tests/fixtur
 from itrace import saccades
 from itrace.saccades import _ek_threshold, _ek_velocity
 from itrace.synthetic import gaze_fixation_noise, gaze_with_microsaccade, gaze_with_saccade
+from itrace.types import GazeStream, GazeYAxis
 
 
 def test_ivt_recovers_three_events(saccade_stream_and_truth) -> None:  # ISC-18
@@ -47,6 +48,16 @@ def test_microsaccade_recovered(microsaccade_stream_and_onset) -> None:  # ISC-2
     closest = min(micro, key=lambda m: abs(stream.t[m.onset_idx] - onset_t))
     assert abs(stream.t[closest.onset_idx] - onset_t) < 0.03
     assert closest.amplitude_deg == pytest.approx(0.5, rel=0.25)
+
+
+def test_microsaccade_direction_uses_the_stream_vertical_axis() -> None:
+    horizontal, _ = gaze_with_microsaccade()
+    (screen,) = saccades.detect_microsaccades(GazeStream(horizontal.t, horizontal.y, horizontal.x))
+    (pitch,) = saccades.detect_microsaccades(
+        GazeStream(horizontal.t, horizontal.y, horizontal.x, y_axis=GazeYAxis.UP)
+    )
+    assert screen.direction_deg == pytest.approx(-90, abs=5)
+    assert pitch.direction_deg == pytest.approx(90, abs=5)
 
 
 def test_microsaccade_threshold_is_median_based() -> None:  # ISC-23

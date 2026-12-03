@@ -61,7 +61,7 @@ def _build_saccade(stream: GazeStream, onset: int, offset: int, speed: FloatArra
         onset_t=float(stream.t[onset]),
         offset_t=float(stream.t[offset]),
         amplitude_deg=amplitude,
-        direction_deg=direction_deg(dx, dy),
+        direction_deg=direction_deg(dx, dy, y_axis=stream.y_axis),
         peak_velocity_deg_s=peak_v,
     )
 
@@ -245,7 +245,7 @@ def detect_microsaccades(
                 offset_idx=offset,
                 amplitude_deg=float(np.hypot(dx, dy)),
                 peak_velocity_deg_s=peak_v,
-                direction_deg=direction_deg(dx, dy),
+                direction_deg=direction_deg(dx, dy, y_axis=stream.y_axis),
             )
         )
     return out

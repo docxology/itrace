@@ -95,7 +95,7 @@ def session_dashboard(
     report:
         The analysed :class:`~itrace.types.SessionReport`.
     gaze:
-        The gaze stream the report was computed from (drives the velocity panel).
+        The analysed stream provides the velocity trace and the scanpath's vertical axis.
     pupil:
         Unused placeholder for symmetry / future pupil panel; accepted so callers
         can pass a full session. May be ``None``.
@@ -115,7 +115,7 @@ def session_dashboard(
     ax_txt = fig.add_subplot(2, 3, 6)
 
     plot_velocity_trace(gaze, ax=ax_vel)
-    plot_scanpath(report.fixations, report.saccades, ax=ax_scan)
+    plot_scanpath(report.fixations, report.saccades, ax=ax_scan, y_axis=gaze.y_axis)
 
     props = saccades.saccade_properties(report.saccades)
     plot_amplitude_histogram(props["amplitude_deg"], ax=ax_amp)

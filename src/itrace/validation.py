@@ -250,7 +250,7 @@ def _finite_gaze_stream(gaze: GazeStream) -> GazeStream:
     if int(np.sum(mask)) < 3:
         msg = "synthetic validation needs at least 3 finite gaze samples"
         raise ValueError(msg)
-    return GazeStream(t=gaze.t[mask], x=gaze.x[mask], y=gaze.y[mask])
+    return GazeStream(t=gaze.t[mask], x=gaze.x[mask], y=gaze.y[mask], y_axis=gaze.y_axis)
 
 
 def validate_synthetic_domain(
