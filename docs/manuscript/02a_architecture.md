@@ -12,11 +12,10 @@ quantitative `stats` subpackage layered on top of the detected events
 (`stats.descriptive`, `stats.distributions`, `stats.scanpath_metrics`,
 `stats.similarity`, `stats.timeseries`; [@sec:diststats], [@sec:advdetect]). Every
 value the core consumes or produces is a plain array or a typed dataclass; it has
-no knowledge of cameras, files beyond CSV, or rendering. The unit and coordinate
-conventions are fixed at the boundary — pixels with a top-left origin, degrees of
-visual angle with a mathematical-convention direction (`0deg` right, `+90deg`
-up), seconds for time, and a pupil unit that travels with every pupil number — so
-no ambiguous quantity ever leaks between layers.
+no knowledge of cameras, files beyond CSV, or rendering. Image pixels use a
+top-left origin, gaze positions use degrees of visual angle, and time uses
+seconds. A pupil unit travels with every pupil measurement. The detector's
+direction convention depends on the input axes described in [@sec:geometry].
 
 Three recent additions keep that contract explicit at the places where a reader
 might otherwise overinterpret output. `pupilseg` accepts a supplied eye crop and

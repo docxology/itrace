@@ -8,13 +8,12 @@ shared by a single implementation. The two paths share only their input and the
 published algorithm definitions, so agreement is evidence the implementation
 matches the algorithm, not that two copies of one mistake agree.
 
-The complete toolchain is green and reproducible: {{TEST_COUNT}} no-mocks tests
-pass with {{COVERAGE_PCT}} statement-and-branch coverage, `ruff` and
-`ruff format` report no issues, and `mypy --strict` finds no type errors across
-the source tree. The test count, coverage, version, gate date, and render
-evidence are stored once in `docs/verification_metrics.json`; the manuscript
-renderer hydrates these tokens from that JSON so stale literal metrics are caught
-by tests rather than silently carried into public artifacts.
+The retained run in `docs/verification_metrics.json` recorded {{TEST_COUNT}}
+passing tests with {{COVERAGE_PCT}} statement-and-branch coverage, passing Ruff
+lint and format checks, and a clean `mypy --strict` result. The ledger records
+the run date and source digest. The manuscript renderer reads the test count
+and coverage from that ledger. Fresh verification runs record their own source
+and runtime in a new receipt.
 The historical release ledgers are preserved separately at
 `docs/releases/v0.4.1-verification.json` and `docs/releases/v0.5.0-verification.json`;
 dated audit evidence is not rewritten

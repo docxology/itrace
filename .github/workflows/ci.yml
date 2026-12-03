@@ -32,9 +32,7 @@ jobs:
           wheel-env/bin/python -I -c "from pathlib import Path; import itrace; from itrace.study.provenance import provenance; p = provenance(); assert p['installation_kind'] == 'installed-package'; assert len(p['source_files']) > 20; assets = Path(itrace.__file__).parent / 'web_static'; assert all((assets / name).is_file() for name in ('study.html', 'study.css', 'study.js', 'study-api.js', 'study-targets.js'))"
   development:
     runs-on: ubuntu-latest
-    # The locked dev toolchain (numpy 1.26 / scipy 1.17, held there by the mediapipe
-    # capture pin) has no CPython 3.15 wheels, so this job runs on 3.12. Setting it in
-    # the environment also covers the `uv lock --check --offline` that verify.py runs.
+    # Run the full development gate and its nested uv lock check on Python 3.12.
     env:
       UV_PYTHON: "3.12"
     steps:
@@ -65,7 +63,7 @@ jobs:
         env:
           EXTRA: ${{ matrix.extra }}
         run: |
-          # The capture pin (mediapipe 0.10.21) only ships wheels up to CPython 3.12.
+          # Test capture-extra installation on the Python 3.12 lane.
           case "$EXTRA" in
             capture|all) uv venv --python 3.12 package-env ;;
             *) uv venv package-env ;;
