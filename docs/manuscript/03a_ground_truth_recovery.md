@@ -14,10 +14,9 @@ On a synthetic fixation→saccade→fixation trace at 250 Hz, the I-VT
 detector [@salvucci2000identifying] recovers exactly one saccade bracketed by two
 fixations; the recovered amplitude matches the constructed {{DEMO_AMPLITUDE}}° to
 within 5% and peak velocity to within 10% across the test grid. The min-jerk
-generator sweeps amplitude and direction, and the recovered direction tracks the
-constructed angle around the full circle (the gaze convention of 0° right, +90°
-up), so a sign flip or axis swap on either path would surface immediately. A
-purely-noisy fixation trace yields zero saccades at the default threshold — the
+generator sweeps amplitude and direction. The recovered direction tracks the
+constructed angles for these downward-positive screen-coordinate inputs
+(0° right, +90° up). A purely-noisy fixation trace yields zero saccades at the default threshold — the
 anti-criterion confirming the detector does not hallucinate events from noise.
 
 The Engbert–Kliegl detector [@engbert2003microsaccades] recovers an embedded 0.5°
