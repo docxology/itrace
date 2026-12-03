@@ -12,6 +12,8 @@ from source commit `310be17`. This manuscript revision does not change the
 software release version. Its
 [publication receipt](manuscript-2026-10-16-verification.json) records the PDF
 checksum, source identity, successful hosted run, and all eight deposited files.
+The [retained render index](retained-render/README.md) explains how to identify
+the earlier standalone build and find the current reader recipes.
 
 `v0.4.1-verification.json` preserves the original release verification ledger.
 Its dated numbers and internal summary discrepancies are historical evidence;
