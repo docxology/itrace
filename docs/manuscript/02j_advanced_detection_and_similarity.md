@@ -15,23 +15,20 @@ remains the device validation gap of [@sec:limitations].
 The fixed-threshold I-VT of [@sec:events] requires the analyst to pick a velocity
 cut that suits the recording's noise floor. `detection.detect_ivt_adaptive`
 instead follows the data-driven scheme of Nyström & Holmqvist
-[@nystrom2010adaptive]: it seeds a peak-velocity threshold, iteratively
-re-estimates it from the mean and standard deviation of the samples that fall
-*below* the current threshold (the putative fixation/noise population), and stops
-when the estimate converges. The converged value, not a hand-set constant, then
-classifies saccades, so the same call adapts to a clean high-rate trace and a
-noisy webcam one without re-tuning. The converged threshold is also surfaced in
+[@nystrom2010adaptive]. For varying finite speeds, it starts from the mean speed,
+then iterates using the mean and standard deviation of samples at or below the
+current threshold. Iteration stops at the convergence tolerance or iteration
+limit. The resulting threshold classifies candidate saccades and is surfaced in
 `SessionReport.quality` when the configurable pipeline is run with
 `DetectionConfig(method="adaptive_ivt")`, so a downstream report can state which
-threshold actually certified the detected events.
+threshold the detector applied.
 
 The same configurable route also exposes a conservative merge-gap repair. When
 `merge_gap_s` is positive, I-VT bridges only subthreshold gaps whose duration is
-no longer than that value and whose run is bounded on both sides by saccadic
-samples. This is deliberately narrower than smoothing the whole velocity trace:
-it repairs one known failure mode — short capture dropouts or plateaus splitting
-one saccade — while preserving event boundaries elsewhere and making the chosen
-repair window visible in the report configuration.
+no longer than that value, consist of finite gaze and velocity samples, and are
+bounded on both sides by saccadic samples. The short bridging window can reconnect
+finite subthreshold plateaus inside a movement. The report configuration records
+the chosen window.
 
 Fast eye movements are followed by **post-saccadic oscillations** (PSOs) — the
 brief wobble of the eye as it settles — which a plain I-VT either swallows into

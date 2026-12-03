@@ -15,10 +15,8 @@ through a pinhole camera to the normalised, MediaPipe-shaped landmark array the
 capture layer consumes. The anatomical eye corners are fixed: they sit on the
 face, not on the rotating globe, so they do not move with gaze. Because the
 corners are stationary while the iris translates across the visible sclera, the
-iris-to-corner offset encodes gaze exactly as a real face mesh would, which is
-what lets the same `geometry` routine that an actual recording exercises be the
-one under test. The projection is a forward map from a physical pose to image
-coordinates; it is deliberately not the inverse the estimator computes.
+synthetic iris-to-corner offset can exercise the same landmark estimator used
+for recordings. The projection maps the simulated pose onto image coordinates.
 
 ## The animated scene
 
@@ -34,18 +32,12 @@ entire recording has a ground truth that no detector could have peeked at.
 The **closed loop** then feeds those landmarks back through the production
 estimator — `iris_landmarks_to_sample` reconstructs a `GazeStream`, which the
 standard `pipeline` analyses into fixations, saccades, and a pupil summary — and
-measures recovery against the 3-D truth: gaze angular error in degrees, saccade
-detection against the scripted saccades, and pupil correlation with the scripted
-baseline.
+measures recovery against the 3-D truth using Euclidean yaw/pitch residuals in
+degrees, interval matches with scripted saccades, and pupil correlation with
+the scripted baseline.
 
-The design is deliberate on one point: the forward model (3-D sphere + perspective
-projection) and the estimator (the arcsine sphere approximation of
-[@sec:geometry]) are **independent formulations**, not two halves of one
-identity. Their agreement therefore tests the geometry rather than restating it —
-a tautology would yield exactly zero residual — while the small non-zero residual
-is the price of the estimator's approximation, an honest, bounded quantity rather
-than a hidden one. What this construction can and cannot establish is taken up in
-[@sec:closedloop] and [@sec:limitations]: it certifies that the analysis code
-recovers truth from a geometrically faithful but *idealized* eye, and it is
-silent — by construction — about corneal refraction, the kappa angle, lens
-distortion, and every other physical effect the pinhole model omits.
+The forward model uses a 3-D sphere and perspective projection. The estimator
+uses the separate arcsine sphere approximation in [@sec:geometry]. This pairing
+tests recovery from the specified idealized eye. Corneal refraction, the kappa
+angle, and lens distortion lie outside the pinhole model described in
+[@sec:limitations].
