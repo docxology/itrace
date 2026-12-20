@@ -12,28 +12,28 @@ a successful gate run. Fresh gate results belong in each verification receipt.
 ## Runtime and gates
 
 Use Python 3.11 or later, as declared in [pyproject.toml](../pyproject.toml), with
-the committed `uv.lock`. On a GitVault workstation, source, environments,
-caches, and temporary files belong on the mounted GitVault volume. Select a
-GitVault interpreter and a separate environment before syncing. Check both
+the committed `uv.lock`. On a dedicated workstation, source, environments,
+caches, and temporary files belong on the approved project storage. Select a
+project interpreter and a separate environment before syncing. Check both
 `sys.prefix` and `sys.base_prefix`, since a virtual environment on the SSD can
 still point to an internal interpreter. Preserve environments belonging to
 other active sessions.
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="${GITVAULT_ROOT}/Local/envs/itrace-dev"
-export UV_CACHE_DIR="${GITVAULT_ROOT}/Local/cache/itrace-uv"
-export TMPDIR="${GITVAULT_ROOT}/Local/tmp/itrace"
-export MPLCONFIGDIR="${GITVAULT_ROOT}/Local/cache/itrace-matplotlib"
+export UV_PROJECT_ENVIRONMENT="${WORK_ROOT}/Local/envs/itrace-dev"
+export UV_CACHE_DIR="${WORK_ROOT}/Local/cache/itrace-uv"
+export TMPDIR="${WORK_ROOT}/Local/tmp/itrace"
+export MPLCONFIGDIR="${WORK_ROOT}/Local/cache/itrace-matplotlib"
 export UV_LINK_MODE=copy
 mkdir -p "$UV_CACHE_DIR" "$TMPDIR" "$MPLCONFIGDIR"
-uv sync --locked --extra dev --python "$GITVAULT_PYTHON"
+uv sync --locked --extra dev --python "$PROJECT_PYTHON"
 uv run --frozen --no-sync python -c \
   'import sys; print(sys.prefix); print(sys.base_prefix)'
 uv run --frozen --no-sync python scripts/verify.py \
   --out-dir "output/verification/$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
-Set `GITVAULT_ROOT` to the verified mounted volume and `GITVAULT_PYTHON` to the
+Set `WORK_ROOT` to the verified mounted volume and `PROJECT_PYTHON` to the
 interpreter selected there. Other machines may use their local environment and
 cache directories.
 
