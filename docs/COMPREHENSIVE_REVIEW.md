@@ -39,7 +39,7 @@ threshold was lowered.
 Current numerical verification is in [verification_metrics.json](verification_metrics.json).
 [DEVELOPMENT.md](DEVELOPMENT.md) documents the runtime, numerical contracts,
 commands, and limits. The complete command receipts are retained under
-`${GITVAULT_ROOT}/Local/evidence/itrace-comprehensive-20261015/`, including
+`${WORK_ROOT}/Local/evidence/itrace-comprehensive-20261015/`, including
 negative controls, core-only results, wheel smoke, browser screenshots/exports,
 gallery generation, actionlint, and real renderer failure controls.
 
