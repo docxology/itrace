@@ -428,7 +428,7 @@ The separate core-only environment reports 612 passed and 70 skipped. All 41
 figure artifacts are SHA-256-bound by the manifest; the 30-page PDF has been
 rendered and visually inspected. The source gate, product checks, preserved
 negative controls and final review receipts are retained under
-`${GITVAULT_ROOT}/Local/evidence/itrace-scholarship-20261015/`.
+`${WORK_ROOT}/Local/evidence/itrace-scholarship-20261015/`.
 Hosted success is a separate final acceptance state: consult GitHub Actions for
 the exact pushed commit rather than treating a configured workflow as execution.
 
@@ -453,7 +453,7 @@ limits are documented in
 
 Verification evidence for this refresh is recorded in `docs/DEVELOPMENT.md`,
 `docs/verification_metrics.json`, and the retained run at
-`${GITVAULT_ROOT}/Local/evidence/itrace-comprehensive-20261015/`.
+`${WORK_ROOT}/Local/evidence/itrace-comprehensive-20261015/`.
 The final stable source gate (`gates-final2/summary.json`) passed with 674 tests,
 90.95% total coverage, clean lint/format, and strict mypy over 64 source files.
 The core-only Python 3.12 run passed with optional dependencies actually absent.
