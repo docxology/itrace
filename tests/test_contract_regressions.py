@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from itrace import io, pupil, saccades, velocity
+from itrace import io, pipeline, pupil, saccades, velocity
 from itrace.config import analysis_config_from_mapping
 from itrace.reporting import empty_session_report_dict, validate_report_payload
 from itrace.types import GazeStream, PupilStream
@@ -92,6 +92,18 @@ def test_missing_gaze_is_never_a_fixation_or_bridged_saccade() -> None:
     fixations = saccades.detect_idt(stream)
     assert len(fixations) == 2
     assert all(np.isfinite(f.centroid_x) for f in fixations)
+
+
+@pytest.mark.parametrize("missing", [0, 39])
+def test_boundary_missing_gaze_is_not_a_detected_event(missing: int) -> None:
+    t = np.arange(40, dtype=np.float64) / 100.0
+    x = np.zeros(40)
+    x[missing] = np.nan
+    stream = GazeStream(t=t, x=x, y=np.zeros(40))
+    report = pipeline.analyze_gaze(stream)
+    assert report.saccades == []
+    assert report.psos == []
+    assert all(np.all(np.isfinite(x[f.onset_idx : f.offset_idx + 1])) for f in report.fixations)
 
 
 @pytest.mark.parametrize("units", ["mm\nrelative", "mm\ninvalid", "mm\n"])

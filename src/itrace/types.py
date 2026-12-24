@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
@@ -29,8 +28,8 @@ from numpy.typing import NDArray
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
 IntArray = NDArray[np.int_]
-NumericReportDict: TypeAlias = dict[str, float]
-ReportPayload: TypeAlias = dict[str, object]
+type NumericReportDict = dict[str, float]
+type ReportPayload = dict[str, object]
 
 
 def validate_timestamps(t: FloatArray) -> None:

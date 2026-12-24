@@ -11,7 +11,7 @@ a successful gate run. Fresh gate results belong in each verification receipt.
 
 ## Runtime and gates
 
-Use Python 3.11 or later, as declared in [pyproject.toml](../pyproject.toml), with
+Use Python 3.12 or later, as declared in [pyproject.toml](../pyproject.toml), with
 the committed `uv.lock`. On a dedicated workstation, source, environments,
 caches, and temporary files belong on the approved project storage. Select a
 project interpreter and a separate environment before syncing. Check both
@@ -52,7 +52,7 @@ does not update manuscript metrics or publish a release.
 ## Core-only and installed-package checks
 
 The [tracked CI workflow](../.github/workflows/ci.yml) configures core tests with
-pytest infrastructure on Python 3.11 through 3.15. The separate
+pytest infrastructure on Python 3.12 through 3.15. The separate
 development-extra job sets `UV_PYTHON=3.12`. Tests needing matplotlib or FastAPI
 skip when those extras are absent. Numerical, I/O, configuration, and
 manuscript-source tests still run. The missing-web-extra control uses a real
@@ -82,7 +82,7 @@ archive from the v0.5.0 software release.
 ## Python 3.15 core profiling
 
 The local interpreter pin is Python 3.15 and the package metadata declares a
-Python 3.11 floor. The hosted core matrix and development-extra jobs above have
+Python 3.12 floor. The hosted core matrix and development-extra jobs above have
 their own interpreter settings. The Linux x86-64 installed-wheel check on CPython
 3.14.10 and 3.15.2 used binary wheels from the committed lock, including NumPy
 2.5.5, SciPy 1.18.1, pandas 3.1.1, and Typer 0.29.3. This check exercised the core

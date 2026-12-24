@@ -12,7 +12,14 @@ from .. import validation
 from ..capture import LiveFrameSample, WebcamSource, native_stderr
 from ..version import __version__
 from .analysis import analysis_payload, live_message_from_frame, make_analysis_config, method_name
+from .security import (
+    install_local_boundary,
+    new_control_token,
+    websocket_allowed,
+)
 from .state import LiveState
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -65,8 +72,10 @@ def create_app(
         else None,
         calibration_target_range_deg=calibration_target_deg,
     )
+    control_token = new_control_token()
     app = FastAPI(title="iTrace Live HTML", version=__version__)
     app.state.live_state = state
+    install_local_boundary(app, control_token=control_token, label="live")
     app.mount("/static", StaticFiles(directory=assets_dir), name="static")
 
     @app.get("/")
@@ -84,6 +93,7 @@ def create_app(
     def status() -> dict[str, object]:
         return {
             "ok": True,
+            "control_token": control_token,
             "camera_index": camera_index,
             "output_dir": str(state.output_dir) if state.output_dir is not None else None,
             "empirical_manifest_path": str(state.empirical_manifest_path)
@@ -406,6 +416,9 @@ def create_app(
         window_s: float = 10.0,
         max_frames: int | None = None,
     ) -> None:
+        if not websocket_allowed(websocket):
+            await websocket.close(code=1008)
+            return
         await websocket.accept()
         selected_camera = camera_index if camera is None else camera
         factory = frame_source_factory or (
@@ -444,6 +457,9 @@ def serve_live_html(
     open_browser: bool = False,
 ) -> None:
     """Run the local live HTML server."""
+    if host not in LOOPBACK_HOSTS:
+        msg = "live HTML server must bind a loopback host (127.0.0.1, ::1, or localhost)"
+        raise RuntimeError(msg)
     try:
         import uvicorn
     except ModuleNotFoundError as exc:

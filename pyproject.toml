@@ -7,7 +7,7 @@ name = "itrace"
 version = "0.5.0"
 description = "Open-source webcam eye-movement analysis: gaze geometry, saccade/fixation/microsaccade detection, main-sequence dynamics, and pupillometry — a pure, algorithmically verified NumPy/SciPy core with an optional thin webcam/MediaPipe capture shell."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [
     { name = "Daniel Ari Friedman" },
@@ -27,7 +27,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
@@ -124,7 +123,7 @@ exclude_lines = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
@@ -137,7 +136,7 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 strict = true
 files = ["src/itrace"]
 warn_unused_ignores = false

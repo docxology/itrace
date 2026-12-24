@@ -129,6 +129,7 @@ const PLOTS = {
 const state = {
   socket: null,
   latest: null,
+  controlToken: "",
   calibrationRangeDeg: 15,
   calibrationActive: false,
   calibrationTargetIndex: 0,
@@ -1369,9 +1370,11 @@ function stop() {
 }
 
 async function postJson(path, body = null) {
+  const headers = { "X-iTrace-Control": state.controlToken };
+  if (body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, {
     method: "POST",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
@@ -1740,6 +1743,7 @@ async function init() {
   resetValidation();
   try {
     const status = await fetch("/api/status").then((r) => r.json());
+    state.controlToken = status.control_token || "";
     ui.camera.value = status.camera_index;
     state.outputConfigured = Boolean(status.output_dir);
     state.empiricalManifestPath = status.empirical_manifest_path || null;

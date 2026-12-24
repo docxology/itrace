@@ -1,7 +1,5 @@
 import asyncio
-import re
-import secrets
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -10,6 +8,7 @@ from ..capture import LiveFrameSample, WebcamSource, native_stderr
 from ..study import StudySession, load_manifest
 from ..version import __version__
 from .capture_service import CaptureService
+from .security import install_local_boundary, new_control_token
 from .server import FrameSourceFactory
 from .study_control import StudyController
 from .study_routes import install_study_routes
@@ -27,8 +26,8 @@ def create_study_app(
     frame_source_factory: FrameSourceFactory | None = None,
     backend_logs: bool = False,
 ) -> "FastAPI":
-    from fastapi import FastAPI, Request
-    from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
+    from fastapi import FastAPI
+    from fastapi.responses import FileResponse, RedirectResponse, Response
     from fastapi.staticfiles import StaticFiles
 
     manifest = load_manifest(manifest_path)
@@ -38,7 +37,7 @@ def create_study_app(
             source = WebcamSource(camera_index=camera, timestamp_origin_s=0.0)
             yield from source.live_frames(max_frames=limit)
 
-    token = secrets.token_urlsafe(32)
+    token = new_control_token()
 
     def build() -> StudyController:
         session = StudySession(manifest, output_root)
@@ -80,33 +79,7 @@ def create_study_app(
     app.state.study_controller = controller
     assets = Path(__file__).resolve().parent.parent / "web_static"
     app.mount("/static", StaticFiles(directory=assets), name="static")
-
-    @app.middleware("http")
-    async def private_headers(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        hosts = request.headers.getlist("host")
-        host_match = (
-            re.fullmatch(
-                r"(127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?", hosts[0], re.IGNORECASE
-            )
-            if len(hosts) == 1
-            else None
-        )
-        if host_match is None or (
-            host_match[2] is not None and not 1 <= int(host_match[2]) <= 65535
-        ):
-            return PlainTextResponse("Invalid study host", status_code=400)
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data: blob:; script-src 'self'; "
-            "style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
-        )
-        return response
+    install_local_boundary(app, control_token=token, label="study")
 
     @app.get("/", response_model=None)
     def index() -> RedirectResponse:

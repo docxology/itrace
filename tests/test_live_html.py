@@ -19,6 +19,14 @@ from itrace.live import LiveState, create_app, live_message_from_frame
 from itrace.types import GazeSample, PupilSample, PupilUnit
 
 
+def _client(app: object) -> TestClient:
+    client = TestClient(app, base_url="http://127.0.0.1")
+    client.headers["Host"] = "127.0.0.1"
+    token = client.get("/api/status").json()["control_token"]
+    client.headers["X-iTrace-Control"] = token
+    return client
+
+
 def _capture_sample(index: int, *, t: float | None = None, x: float = 0.0) -> CaptureSample:
     timestamp = index / 60.0 if t is None else t
     return CaptureSample(
@@ -141,7 +149,7 @@ def test_export_preserves_requested_analysis_settings(tmp_path: Path) -> None:
     for index in range(60):
         state.append(_capture_sample(index, x=0.0 if index < 30 else 8.0))
     query = "method=adaptive_ivt&velocity_threshold=99&include_pso=true"
-    with TestClient(app) as client:
+    with _client(app) as client:
         displayed = client.get(f"/api/statistics/live?{query}").json()["analysis"]
         response = client.post(f"/api/export?{query}")
     assert response.status_code == 200
@@ -153,7 +161,7 @@ def test_export_preserves_requested_analysis_settings(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("query", ["method=unknown", "velocity_threshold=nan", "window_s=inf"])
 def test_live_statistics_rejects_invalid_analysis_parameters(query: str) -> None:
-    with TestClient(create_app(frame_source_factory=_frame_source)) as client:
+    with _client(create_app(frame_source_factory=_frame_source)) as client:
         response = client.get(f"/api/statistics/live?{query}")
     assert response.status_code == 400
 
@@ -200,7 +208,7 @@ def test_live_app_serves_index_status_and_websocket_samples(tmp_path: Path) -> N
         output_dir=tmp_path,
         frame_source_factory=_frame_source,
     )
-    client = TestClient(app)
+    client = _client(app)
 
     index = client.get("/")
     assert index.status_code == 200
@@ -291,7 +299,7 @@ def test_live_app_serves_index_status_and_websocket_samples(tmp_path: Path) -> N
 
 def test_live_export_requires_configured_output_dir() -> None:
     app = create_app(frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
     with client.websocket_connect("/ws/live?max_frames=1") as websocket:
         assert websocket.receive_json()["type"] == "sample"
 
@@ -303,7 +311,7 @@ def test_live_export_requires_configured_output_dir() -> None:
 
 def test_live_export_writes_csv_and_report(tmp_path: Path) -> None:
     app = create_app(output_dir=tmp_path, frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
     with client.websocket_connect("/ws/live?max_frames=4") as websocket:
         for _ in range(4):
             assert websocket.receive_json()["type"] == "sample"
@@ -342,7 +350,7 @@ def test_live_export_short_capture_keeps_csv_and_fallback_report(tmp_path: Path)
             )
 
     app = create_app(output_dir=tmp_path, frame_source_factory=short_frames)
-    client = TestClient(app)
+    client = _client(app)
     with client.websocket_connect("/ws/live?max_frames=8") as websocket:
         for _ in range(8):
             message = websocket.receive_json()
@@ -363,7 +371,7 @@ def test_live_clear_and_reset_endpoints_drive_export_and_calibration_state(
     tmp_path: Path,
 ) -> None:
     app = create_app(output_dir=tmp_path, frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
     with client.websocket_connect("/ws/live?max_frames=4") as websocket:
         for _ in range(4):
             assert websocket.receive_json()["type"] == "sample"
@@ -407,7 +415,7 @@ def test_live_calibration_fit_streams_calibrated_gaze_and_exports(tmp_path: Path
             yield _live_frame(index, x=x)
 
     app = create_app(output_dir=tmp_path, frame_source_factory=frames, calibration_target_deg=15.0)
-    client = TestClient(app)
+    client = _client(app)
     with client.websocket_connect("/ws/live?max_frames=4") as websocket:
         for _ in range(4):
             assert websocket.receive_json()["type"] == "sample"
@@ -464,7 +472,7 @@ def test_live_calibration_session_samples_targets_and_fits(tmp_path: Path) -> No
             yield frame(index, x, y)
 
     app = create_app(output_dir=tmp_path, frame_source_factory=frames)
-    client = TestClient(app)
+    client = _client(app)
 
     start = client.post("/api/calibration/session/start", json={"target_range_deg": 12.0})
     assert start.status_code == 200
@@ -502,7 +510,7 @@ def test_live_calibration_session_samples_targets_and_fits(tmp_path: Path) -> No
 
 def test_live_experiment_session_reports_and_exports(tmp_path: Path) -> None:
     app = create_app(output_dir=tmp_path, frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
 
     start = client.post(
         "/api/experiment/session/start",
@@ -632,7 +640,7 @@ def test_live_experiment_exports_sequential_session_dirs_and_manifest_entries(
         empirical_manifest_path=manifest_path,
         frame_source_factory=_frame_source,
     )
-    client = TestClient(app)
+    client = _client(app)
 
     first = _record_complete_experiment(
         client,
@@ -710,7 +718,7 @@ def test_live_experiment_numbered_leaf_output_dir_allocates_next_sibling(
         output_dir=output_root / "local_pilot_002",
         frame_source_factory=_frame_source,
     )
-    client = TestClient(app)
+    client = _client(app)
 
     paths = _record_complete_experiment(client)
 
@@ -732,7 +740,7 @@ def test_live_experiment_preview_uses_v1_condition_schedule(tmp_path: Path) -> N
         empirical_manifest_path=manifest_path,
         frame_source_factory=_frame_source,
     )
-    client = TestClient(app)
+    client = _client(app)
 
     status = client.get("/api/status")
     assert status.status_code == 200
@@ -750,7 +758,7 @@ def test_live_experiment_preview_uses_v1_condition_schedule(tmp_path: Path) -> N
 
 def test_live_experiment_rejects_invalid_ordering() -> None:
     app = create_app(frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
 
     early_trial = client.post(
         "/api/experiment/trial/start",
@@ -778,7 +786,7 @@ def test_live_experiment_rejects_bad_payloads_active_trial_and_export(
     tmp_path: Path,
 ) -> None:
     app = create_app(output_dir=tmp_path, frame_source_factory=_frame_source)
-    client = TestClient(app)
+    client = _client(app)
 
     bad_duration = client.post(
         "/api/experiment/session/start",
@@ -853,7 +861,7 @@ def test_live_experiment_rejects_bad_payloads_active_trial_and_export(
     assert "active experiment trial" in active_export.json()["detail"]
 
     no_output_app = create_app(frame_source_factory=_frame_source)
-    no_output_client = TestClient(no_output_app)
+    no_output_client = _client(no_output_app)
     assert no_output_client.post("/api/experiment/session/start").status_code == 200
     no_output_export = no_output_client.post("/api/experiment/session/export")
     assert no_output_export.status_code == 400
@@ -875,3 +883,91 @@ def test_live_experiment_samples_survive_rolling_sample_limit() -> None:
     assert status["experiment_sample_count"] == 8
     assert status["trial_statuses"][0]["sample_count"] == 8
     assert status["trial_statuses"][0]["finite_gaze_fraction"] == 1.0
+
+
+def test_live_controls_require_token_and_same_origin() -> None:
+    app = create_app(frame_source_factory=_frame_source)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        token = client.get("/api/status").json()["control_token"]
+
+        assert client.post("/api/session/reset").status_code == 401
+        assert (
+            client.post(
+                "/api/session/reset",
+                headers={"X-iTrace-Control": "wrong"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/session/reset",
+                headers={"X-iTrace-Control": token, "Origin": "https://evil.example"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/session/reset",
+                headers={"X-iTrace-Control": token, "Sec-Fetch-Site": "cross-site"},
+            ).status_code
+            == 403
+        )
+        accepted = client.post(
+            "/api/session/reset",
+            headers={"X-iTrace-Control": token, "Origin": "http://127.0.0.1"},
+        )
+        assert accepted.status_code == 200
+
+        assert client.get("/api/status").json()["control_token"] == token
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "evil.example:8765",
+        "127.0.0.1.attacker.invalid",
+        "localhost@attacker.invalid",
+        "[::1].attacker.invalid",
+        "localhost:999999",
+    ],
+)
+def test_live_rejects_untrusted_host_before_state_or_camera(host: str) -> None:
+    app = create_app(frame_source_factory=_frame_source)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        token = client.get("/api/status").json()["control_token"]
+        for path in ("/", "/api/status", "/static/app.js"):
+            response = client.get(path, headers={"Host": host})
+            assert response.status_code == 400
+            assert "control_token" not in response.text
+        response = client.post(
+            "/api/session/reset",
+            headers={"Host": host, "Origin": f"http://{host}", "X-iTrace-Control": token},
+        )
+        assert response.status_code == 400
+
+
+def test_live_websocket_rejects_foreign_origin() -> None:
+    from fastapi import WebSocketDisconnect
+
+    app = create_app(frame_source_factory=_frame_source)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        with (
+            pytest.raises(WebSocketDisconnect),
+            client.websocket_connect(
+                "/ws/live?max_frames=1",
+                headers={"Host": "127.0.0.1", "Origin": "https://evil.example"},
+            ),
+        ):
+            pass
+        with client.websocket_connect(
+            "/ws/live?max_frames=1",
+            headers={"Host": "127.0.0.1", "Origin": "http://127.0.0.1"},
+        ) as websocket:
+            assert websocket.receive_json()["type"] == "sample"
+
+
+def test_serve_live_html_rejects_non_loopback_host() -> None:
+    from itrace.live import serve_live_html
+
+    with pytest.raises(RuntimeError, match="loopback"):
+        serve_live_html(host="0.0.0.0")

@@ -267,6 +267,38 @@ def test_detect_pso_empty_inputs() -> None:
     assert detection.detect_pso(short, sacc) == []
 
 
+def test_detect_pso_ignores_nan_sample_in_post_window() -> None:
+    t = np.arange(40, dtype=np.float64) / 100.0
+    x = np.zeros(40)
+    x[8:10] = 6.0
+    x[10] = np.nan
+    x[11:] = 6.0
+    stream = GazeStream(t=t, x=x, y=np.zeros(40))
+    sacc = saccades.Saccade(
+        onset_idx=5,
+        offset_idx=9,
+        onset_t=float(t[5]),
+        offset_t=float(t[9]),
+        amplitude_deg=6.0,
+        direction_deg=0.0,
+        peak_velocity_deg_s=50.0,
+    )
+    pso = detection.detect_pso(stream, [sacc], window_s=0.04)
+    assert all(np.isfinite(record["peak_velocity_deg_s"]) for record in pso)
+    events = detection.detect_pso_events(stream, [sacc], window_s=0.04)
+    assert all(np.isfinite(event.peak_velocity_deg_s) for event in events)
+
+
+def test_detect_pso_still_finds_finite_peak_next_to_nan() -> None:
+    stream, sacc = _stream_with_post_saccadic_oscillation()
+    x = stream.x.copy()
+    x[sacc[0].offset_idx + 6] = np.nan
+    with_nan = GazeStream(t=stream.t, x=x, y=stream.y)
+    pso = detection.detect_pso(with_nan, sacc, window_s=0.05)
+    assert len(pso) >= 1
+    assert np.isfinite(pso[0]["peak_velocity_deg_s"])
+
+
 def test_detect_pso_tiny_window_has_no_samples() -> None:
     # A window shorter than the sample interval admits no post-offset samples,
     # so the search window is empty for every saccade (exercises end<=start).
