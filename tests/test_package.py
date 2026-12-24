@@ -106,6 +106,43 @@ def test_py_typed_marker_present() -> None:
     assert marker.exists()
 
 
+def test_python_floor_is_consistent_across_metadata_docs_and_lock() -> None:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = pyproject["project"]
+    assert project["requires-python"] == ">=3.12"
+    assert "Programming Language :: Python :: 3.12" in project["classifiers"]
+    assert "Programming Language :: Python :: 3.11" not in project["classifiers"]
+    assert pyproject["tool"]["ruff"]["target-version"] == "py312"
+    assert pyproject["tool"]["mypy"]["python_version"] == "3.12"
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "python-3.12" in readme
+    development = (ROOT / "docs" / "DEVELOPMENT.md").read_text(encoding="utf-8")
+    assert "Use Python 3.12 or later" in development
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert '"3.12"' in workflow
+    assert '"3.11"' not in workflow
+
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    assert lock["requires-python"] == project["requires-python"]
+    locked = next(package for package in lock["package"] if package["name"] == "itrace")
+    locked_specs = {
+        entry["name"]: entry.get("specifier") for entry in locked["metadata"]["requires-dist"]
+    }
+    checked = {"numpy", "scipy", "pandas", "typer", "mypy", "ruff"}
+    declared: dict[str, str] = {}
+    requirements = list(project["dependencies"])
+    for group in project["optional-dependencies"].values():
+        requirements.extend(group)
+    for requirement in requirements:
+        name = _dependency_name(requirement)
+        if name in checked:
+            declared[name] = requirement[len(name) :]
+    assert set(declared) == checked
+    for name, specifier in declared.items():
+        assert locked_specs[name] == specifier
+
+
 def test_httpx2_is_dev_only_test_client_dependency() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     extras = pyproject["project"]["optional-dependencies"]

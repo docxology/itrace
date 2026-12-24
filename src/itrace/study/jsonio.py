@@ -6,9 +6,9 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from typing import Final, TypeAlias
+from typing import Final
 
-JsonValue: TypeAlias = "bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None"
+type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 MAX_JSON: Final = 2 * 1024 * 1024
 
 

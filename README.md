@@ -9,7 +9,7 @@
   <a href="https://github.com/docxology/itrace/actions/workflows/ci.yml"><img alt="ci.yml workflow status on main" src="https://github.com/docxology/itrace/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://doi.org/10.5281/zenodo.20614908"><img alt="Digital Object Identifier (DOI), concept record: 10.5281/zenodo.20614908" src="https://zenodo.org/badge/DOI/10.5281/zenodo.20614908.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <img alt="Requires Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Requires Python 3.12 or newer" src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white">
 </p>
 
 <p align="center">

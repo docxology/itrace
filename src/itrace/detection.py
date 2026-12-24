@@ -187,6 +187,16 @@ def detect_smooth_pursuit(
     return pursuits
 
 
+def _finite_peak(segment: FloatArray) -> tuple[int, float] | None:
+    """Return the (index, value) of the largest finite sample, if any."""
+    finite = np.isfinite(segment)
+    if not finite.any():
+        return None
+    masked = np.where(finite, segment, -np.inf)
+    relative = int(np.argmax(masked))
+    return relative, float(segment[relative])
+
+
 def detect_pso(
     stream: GazeStream,
     saccades_list: list[Saccade],
@@ -237,8 +247,10 @@ def detect_pso(
         if end <= start:
             continue
         seg = speed[start : end + 1]
-        rel = int(np.argmax(seg))
-        local_peak = float(seg[rel])
+        peak = _finite_peak(seg)
+        if peak is None:
+            continue
+        rel, local_peak = peak
         if local_peak <= peak_fraction * sac.peak_velocity_deg_s:
             continue
         peak_idx = start + rel
@@ -280,8 +292,10 @@ def detect_pso_events(
         if end <= start:
             continue
         seg = speed[start : end + 1]
-        rel = int(np.argmax(seg))
-        local_peak = float(seg[rel])
+        peak = _finite_peak(seg)
+        if peak is None:
+            continue
+        rel, local_peak = peak
         if local_peak <= peak_fraction * sac.peak_velocity_deg_s:
             continue
         peak_idx = start + rel

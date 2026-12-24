@@ -52,10 +52,40 @@ def pos2vel_savgol(
     n = pos.shape[0]
     if n < 3:
         return np.zeros_like(pos)
+    dt = 1.0 / sampling_rate_hz
+    if not np.all(np.isfinite(pos)):
+        return _savgol_finite_runs(pos, window, polyorder, dt)
     win = _odd_window(window, n)
     po = min(polyorder, win - 1)
-    dt = 1.0 / sampling_rate_hz
     result: FloatArray = savgol_filter(pos, window_length=win, polyorder=po, deriv=1, delta=dt)
+    return result
+
+
+def _savgol_finite_runs(
+    pos: FloatArray,
+    window: int,
+    polyorder: int,
+    dt: float,
+) -> FloatArray:
+    """Differentiate each contiguous finite run; NaN marks unusable samples."""
+    n = pos.shape[0]
+    result = np.full(n, np.nan, dtype=np.float64)
+    finite = np.isfinite(pos)
+    start: int | None = None
+    for index in range(n + 1):
+        is_finite = index < n and bool(finite[index])
+        if is_finite:
+            if start is None:
+                start = index
+        elif start is not None:
+            run = pos[start:index]
+            if run.shape[0] >= 3:
+                win = _odd_window(window, run.shape[0])
+                po = min(polyorder, win - 1)
+                result[start:index] = savgol_filter(
+                    run, window_length=win, polyorder=po, deriv=1, delta=dt
+                )
+            start = None
     return result
 
 
