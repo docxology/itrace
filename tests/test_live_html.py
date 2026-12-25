@@ -921,6 +921,29 @@ def test_live_controls_require_token_and_same_origin() -> None:
         assert client.get("/api/status").json()["control_token"] == token
 
 
+def test_live_get_compute_rejects_cross_origin_and_allows_same_origin() -> None:
+    app = create_app(frame_source_factory=_frame_source)
+    url = "/api/validation/synthetic?repetitions=1&first_seed=0"
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        for headers in (
+            {"Origin": "https://evil.example"},
+            {"Sec-Fetch-Site": "cross-site"},
+        ):
+            rejected = client.get(url, headers=headers)
+            assert rejected.status_code == 403
+            assert "domain_count" not in rejected.text
+
+        same_origin = client.get(url, headers={"Origin": "http://127.0.0.1"})
+        assert same_origin.status_code == 200
+        assert same_origin.json()["domain_count"] >= 1
+
+        navigation = client.get(url, headers={"Sec-Fetch-Site": "none"})
+        assert navigation.status_code == 200
+
+        assert client.get("/api/status", headers={"Sec-Fetch-Site": "none"}).status_code == 200
+        assert client.get("/static/app.js", headers={"Sec-Fetch-Site": "none"}).status_code == 200
+
+
 @pytest.mark.parametrize(
     "host",
     [

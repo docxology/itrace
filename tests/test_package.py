@@ -119,9 +119,20 @@ def test_python_floor_is_consistent_across_metadata_docs_and_lock() -> None:
     assert "python-3.12" in readme
     development = (ROOT / "docs" / "DEVELOPMENT.md").read_text(encoding="utf-8")
     assert "Use Python 3.12 or later" in development
+    isa = (ROOT / "docs" / "ISA.md").read_text(encoding="utf-8")
+    assert "Python ≥3.12" in isa
+    assert "Python 3.10-3.13" not in isa
+    assert "Python 3.12-3.15" in isa
+    releasing = (ROOT / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+    assert "Python 3.12-3.15" in releasing
+    assert "Python 3.10-3.13" not in releasing
+    todo = (ROOT / "docs" / "TODO.md").read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.11"' not in todo
+    assert 'requires-python = ">=3.12"' in todo
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert '"3.12"' in workflow
     assert '"3.11"' not in workflow
+    assert '"3.10"' not in workflow
 
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     assert lock["requires-python"] == project["requires-python"]

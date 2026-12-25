@@ -55,17 +55,54 @@ def test_benchmark_payload_compares_user_supplied_truth_and_systems() -> None:
     truth = [_event(0.10, 0.13), _event(0.40, 0.43)]
     good = [_event(0.101, 0.131), _event(0.40, 0.431)]
     poor = [_event(0.70, 0.73)]
+    systems = {"good": good, "poor": poor}
 
-    payload = benchmark.benchmark_payload(
-        truth,
-        {"good": good, "poor": poor},
-        min_overlap_s=0.005,
-    )
+    payload = benchmark.benchmark_payload(truth, systems, min_overlap_s=0.005)
 
     assert payload["truth_boundary"] == benchmark.TRUTH_BOUNDARY
     assert payload["systems"]["good"]["recovery"]["f1"] == pytest.approx(1.0)
     assert payload["systems"]["poor"]["recovery"]["f1"] == pytest.approx(0.0)
     assert payload["systems"]["good"]["timing"]["onset_mae_s"] < 0.002
+    assert payload["systems"]["poor"]["timing"]["onset_mae_s"] is None
+    assert payload["systems"]["poor"]["amplitude"]["mae_deg"] is None
+
+
+def test_benchmark_disjoint_events_report_unavailable_errors() -> None:
+    truth = [_event(0.10, 0.13)]
+    predicted = [_event(0.50, 0.53)]
+
+    out = benchmark.compare_saccade_events(truth, predicted)
+
+    assert out["n_matched"] == 0
+    assert out["timing"]["onset_mae_s"] is None
+    assert out["timing"]["duration_mae_s"] is None
+    assert out["amplitude"]["mae_deg"] is None
+    assert out["amplitude"]["n_amplitude_compared"] == 0
+    assert out["recovery"]["true_positive"] == 0.0
+
+
+def test_benchmark_identical_events_report_numeric_zero_errors() -> None:
+    event = _event(0.10, 0.13, 10.0)
+
+    out = benchmark.compare_saccade_events([event], [event])
+
+    assert out["n_matched"] == 1
+    assert out["timing"]["onset_mae_s"] == 0.0
+    assert out["timing"]["duration_mae_s"] == 0.0
+    assert out["amplitude"]["mae_deg"] == 0.0
+    assert out["amplitude"]["n_amplitude_compared"] == 1
+
+
+def test_benchmark_matched_events_without_usable_amplitude_report_unavailable() -> None:
+    truth = [_event(0.10, 0.13, 0.0)]
+    predicted = [_event(0.10, 0.13, 10.0)]
+
+    out = benchmark.compare_saccade_events(truth, predicted)
+
+    assert out["n_matched"] == 1
+    assert out["timing"]["onset_mae_s"] == 0.0
+    assert out["amplitude"]["mae_deg"] is None
+    assert out["amplitude"]["n_amplitude_compared"] == 0
 
 
 def test_benchmark_cli_comparator_missing_file(tmp_path: Path) -> None:
@@ -119,3 +156,5 @@ def test_benchmark_cli_writes_itrace_and_comparator_results(tmp_path: Path) -> N
     assert payload["kind"] == "external_saccade_benchmark"
     assert payload["systems"]["itrace"]["recovery"]["recall"] == pytest.approx(1.0)
     assert payload["systems"]["comparator"]["recovery"]["recall"] == pytest.approx(0.0)
+    assert payload["systems"]["comparator"]["timing"]["onset_mae_s"] is None
+    assert payload["systems"]["comparator"]["amplitude"]["mae_deg"] is None

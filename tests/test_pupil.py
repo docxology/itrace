@@ -149,6 +149,31 @@ def test_quality_summary_counts_blinks_invalid_samples_and_velocity() -> None:
     assert summary["peak_constriction_velocity"] < 0.0
 
 
+def test_quality_summary_reports_unavailable_velocity_for_unusable_clock() -> None:
+    t = np.array([0.0, 0.1, 0.05, 0.1, 0.2, 0.3])
+    size = np.full(6, 3.0)
+    size[2] = np.nan
+    stream = PupilStream(t=t, size=size, unit=PupilUnit.MM)
+
+    summary = pupil.quality_summary(stream)
+
+    assert summary["peak_dilation_velocity"] is None
+    assert summary["peak_constriction_velocity"] is None
+    assert summary["valid_sample_fraction"] < 1.0
+    assert summary["blink_fraction"] > 0.0
+    assert summary["n_blinks"] == 1.0
+    assert summary["median_dt_s"] > 0.0
+
+
+def test_quality_summary_constant_trace_reports_numeric_zero_velocity() -> None:
+    stream = PupilStream(np.arange(6) / 10.0, np.full(6, 3.0), PupilUnit.MM)
+
+    summary = pupil.quality_summary(stream)
+
+    assert summary["peak_dilation_velocity"] == 0.0
+    assert summary["peak_constriction_velocity"] == 0.0
+
+
 def test_response_features_report_latency_auc_and_phase_fractions() -> None:
     t = np.linspace(0.0, 4.0, 401)
     size = np.full_like(t, 3.0)

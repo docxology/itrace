@@ -352,10 +352,16 @@ def test_verification_metric_summaries_match_current_file_surface() -> None:
     ruff_files = sum(
         1
         for root in ("src", "tests", "scripts")
-        for path in (ROOT / root).rglob("*.py")
+        for pattern in ("*.py", "*.md")
+        for path in (ROOT / root).rglob(pattern)
         if path.is_file()
     )
     mypy_files = sum(1 for path in (ROOT / "src" / "itrace").rglob("*.py") if path.is_file())
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked_ruff = next(
+        package["version"] for package in lock["package"] if package["name"] == "ruff"
+    )
+    assert metrics["ruff_version"] == locked_ruff
     assert metrics["ruff_format_summary"] == f"{ruff_files} files already formatted"
     assert metrics["mypy_summary"] == f"Success: no issues found in {mypy_files} source files"
 

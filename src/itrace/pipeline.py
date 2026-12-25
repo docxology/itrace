@@ -159,7 +159,9 @@ def analyze_gaze(
     )
 
 
-def analyze_pupil(stream: PupilStream, config: PupilConfig | None = None) -> dict[str, float]:
+def analyze_pupil(
+    stream: PupilStream, config: PupilConfig | None = None
+) -> dict[str, float | None]:
     """Deblink -> smooth -> summarise + phase-event counts."""
     cfg = config or PupilConfig()
     if not cfg.enabled:
@@ -187,7 +189,7 @@ def analyze_pupil(stream: PupilStream, config: PupilConfig | None = None) -> dic
             baseline_window[1],
             float(stream.t[-1]) if len(stream) else baseline_window[1] + 1e-6,
         )
-    summary = {
+    summary: dict[str, float | None] = {
         "mean_size": float(np.mean(smoothed.size)),
         "std_size": float(np.std(smoothed.size)),
         "min_size": float(np.min(smoothed.size)),

@@ -88,17 +88,16 @@ def install_local_boundary(
     ) -> Response:
         if not loopback_host(request.headers):
             return PlainTextResponse(f"Invalid {label} host", status_code=400)
-        if request.method in _CONTROL_METHODS:
-            if not same_origin(request):
-                return JSONResponse(
-                    {"detail": f"{label} controls require the same origin"},
-                    status_code=403,
-                )
-            if not authorized(request, control_token):
-                return JSONResponse(
-                    {"detail": f"{label} control token is missing or invalid"},
-                    status_code=401,
-                )
+        if not same_origin(request):
+            return JSONResponse(
+                {"detail": f"{label} requests require the same origin"},
+                status_code=403,
+            )
+        if request.method in _CONTROL_METHODS and not authorized(request, control_token):
+            return JSONResponse(
+                {"detail": f"{label} control token is missing or invalid"},
+                status_code=401,
+            )
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
