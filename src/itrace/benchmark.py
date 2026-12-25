@@ -77,9 +77,9 @@ def _match_events(
     return pairs
 
 
-def _mean_abs(values: Sequence[float]) -> float:
+def _mean_abs(values: Sequence[float]) -> float | None:
     arr = np.asarray(values, dtype=np.float64)
-    return float(np.mean(np.abs(arr))) if arr.size else 0.0
+    return float(np.mean(np.abs(arr))) if arr.size else None
 
 
 def compare_saccade_events(
@@ -110,7 +110,10 @@ def compare_saccade_events(
             "onset_mae_s": _mean_abs(timing_errors),
             "duration_mae_s": _mean_abs(duration_errors),
         },
-        "amplitude": {"mae_deg": _mean_abs(amplitude_errors)},
+        "amplitude": {
+            "mae_deg": _mean_abs(amplitude_errors),
+            "n_amplitude_compared": len(amplitude_errors),
+        },
     }
 
 

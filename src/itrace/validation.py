@@ -222,15 +222,15 @@ def _match_saccades(
     return pairs
 
 
-def _mean_absolute(values: list[float]) -> float:
-    return float(np.mean(np.abs(np.asarray(values, dtype=np.float64)))) if values else 0.0
+def _mean_absolute(values: list[float]) -> float | None:
+    return float(np.mean(np.abs(np.asarray(values, dtype=np.float64)))) if values else None
 
 
-def _rmse(values: list[float]) -> float:
+def _rmse(values: list[float]) -> float | None:
     return (
         float(sqrt(float(np.mean(np.square(np.asarray(values, dtype=np.float64))))))
         if values
-        else 0.0
+        else None
     )
 
 
@@ -315,7 +315,7 @@ def validate_synthetic_domain(
         },
         "saccade_error": {
             "amplitude_mae_deg": _mean_absolute(amplitude_errors),
-            "amplitude_bias_deg": float(np.mean(amplitude_errors)) if amplitude_errors else 0.0,
+            "amplitude_bias_deg": (float(np.mean(amplitude_errors)) if amplitude_errors else None),
             "direction_mae_deg": _mean_absolute(direction_errors),
             "peak_velocity_rmse_deg_s": _rmse(peak_errors),
             "duration_mae_s": _mean_absolute(duration_errors),
@@ -335,11 +335,25 @@ def validate_synthetic_domain(
     }
 
 
-def _summary_block(values: Sequence[float], *, seed: int = 12345) -> dict[str, float]:
-    arr = np.asarray(values, dtype=np.float64)
-    finite = arr[np.isfinite(arr)]
-    if finite.size == 0:
-        return {"n": 0.0, "mean": 0.0, "std": 0.0, "ci_low": 0.0, "ci_high": 0.0}
+def _summary_block(
+    values: Sequence[float | None],
+    *,
+    seed: int = 12345,
+) -> dict[str, float | None]:
+    finite_values = [
+        value
+        for value in (float(item) if item is not None else np.nan for item in values)
+        if np.isfinite(value)
+    ]
+    if not finite_values:
+        return {
+            "n": 0.0,
+            "mean": None,
+            "std": None,
+            "ci_low": None,
+            "ci_high": None,
+        }
+    finite = np.asarray(finite_values, dtype=np.float64)
     if finite.size == 1:
         value = float(finite[0])
         return {"n": 1.0, "mean": value, "std": 0.0, "ci_low": value, "ci_high": value}
@@ -356,13 +370,16 @@ def _summary_block(values: Sequence[float], *, seed: int = 12345) -> dict[str, f
     }
 
 
-def _path_number(payload: Mapping[str, object], *keys: str) -> float:
+def _path_number(payload: Mapping[str, object], *keys: str) -> float | None:
     current: object = payload
     for key in keys:
         if not isinstance(current, Mapping):
-            return 0.0
+            return None
         current = current.get(key)
-    return _number(current)
+    if isinstance(current, int | float) and not isinstance(current, bool):
+        out = float(current)
+        return out if np.isfinite(out) else None
+    return None
 
 
 def within_domain_validation(
@@ -425,7 +442,9 @@ def synthetic_validation_suite(
         for domain in selected
     ]
     f1s = [_path_number(domain, "summary", "saccade_f1", "mean") for domain in domain_results]
-    worst_idx = int(np.argmin(f1s)) if f1s else -1
+    finite_pairs = [(index, value) for index, value in enumerate(f1s) if value is not None]
+    finite_f1s = [value for _index, value in finite_pairs]
+    worst_idx = min(finite_pairs, key=lambda pair: pair[1])[0] if finite_pairs else -1
     return {
         "kind": "synthetic_domain_validation",
         "truth_boundary": ("Synthetic domains have ground truth; live webcam diagnostics do not."),
@@ -433,10 +452,12 @@ def synthetic_validation_suite(
         "repetitions": repetitions,
         "domains": domain_results,
         "cross_domain": {
-            "macro_saccade_f1": float(np.mean(f1s)) if f1s else 0.0,
-            "min_saccade_f1": float(np.min(f1s)) if f1s else 0.0,
-            "max_saccade_f1": float(np.max(f1s)) if f1s else 0.0,
-            "stability_gap_f1": float(np.max(f1s) - np.min(f1s)) if f1s else 0.0,
+            "macro_saccade_f1": float(np.mean(finite_f1s)) if finite_f1s else 0.0,
+            "min_saccade_f1": float(np.min(finite_f1s)) if finite_f1s else 0.0,
+            "max_saccade_f1": float(np.max(finite_f1s)) if finite_f1s else 0.0,
+            "stability_gap_f1": (
+                float(np.max(finite_f1s) - np.min(finite_f1s)) if finite_f1s else 0.0
+            ),
             "worst_domain": domain_results[worst_idx]["domain"] if worst_idx >= 0 else None,
         },
     }
@@ -570,12 +591,14 @@ def recording_validation_payload(
     elif len(report.saccades) == 0:
         warnings.append("no saccades detected with current configuration")
 
-    pupil_payload: dict[str, float] = {}
+    pupil_payload: dict[str, float | None] = {}
     if pupil is not None:
         pupil_payload = quality_summary(pupil, min_valid=max(cfg.pupil.blink_threshold, 1e-6))
-        if pupil_payload.get("blink_fraction", 0.0) > 0.0:
+        blink_fraction = pupil_payload.get("blink_fraction")
+        if blink_fraction is not None and blink_fraction > 0.0:
             warnings.append("pupil trace contains blink or invalid samples")
-        if pupil_payload.get("valid_sample_fraction", 1.0) < 0.5:
+        valid_fraction = pupil_payload.get("valid_sample_fraction")
+        if valid_fraction is not None and valid_fraction < 0.5:
             warnings.append("low pupil-valid fraction")
 
     event_ci_payload: dict[str, object] = {}

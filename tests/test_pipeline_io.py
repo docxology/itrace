@@ -10,7 +10,7 @@ import pytest
 from itrace import io, pipeline
 from itrace.config import AnalysisConfig, DetectionConfig, PupilConfig
 from itrace.synthetic import gaze_with_saccade, pupil_sine_with_blink
-from itrace.types import GazeYAxis, SessionReport
+from itrace.types import GazeYAxis, PupilStream, PupilUnit, SessionReport
 
 
 def test_analyze_session_end_to_end() -> None:  # ISC-46
@@ -185,6 +185,19 @@ def test_pupil_summary_includes_validity_and_velocity_metrics() -> None:
     assert report.pupil["std_size"] > 0.0
     assert report.pupil["peak_dilation_velocity"] > 0.0
     assert report.pupil["peak_constriction_velocity"] < 0.0
+
+
+def test_pupil_summary_constant_stream_keeps_numeric_zero_velocity() -> None:
+    pstream = PupilStream(
+        t=np.arange(6) / 10.0,
+        size=np.full(6, 3.0),
+        unit=PupilUnit.MM,
+    )
+
+    report = pipeline.analyze_session(gaze_with_saccade()[0], pstream)
+
+    assert report.pupil["peak_dilation_velocity"] == 0.0
+    assert report.pupil["peak_constriction_velocity"] == 0.0
 
 
 def test_pupil_config_threshold_flows_into_session_summary() -> None:

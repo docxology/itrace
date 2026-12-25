@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import pytest
 
 from itrace import io, validation
+from itrace.config import DetectionConfig
 from itrace.synthetic import SyntheticSessionSpec, synthetic_session
 
 
@@ -104,6 +106,57 @@ def test_synthetic_validation_cli_writes_json(tmp_path) -> None:
     payload = json.loads(out.read_text())
     assert payload["domain_count"] >= 4
     assert payload["cross_domain"]["worst_domain"]
+
+
+def _no_detection_domain() -> validation.SyntheticDomain:
+    return validation.SyntheticDomain(
+        name="no-detection",
+        label="no detection",
+        spec=SyntheticSessionSpec(seed=0, n_saccades=7, duration_s=7.0),
+        detection=DetectionConfig(method="ivt", velocity_threshold_deg_s=1e9, include_pso=False),
+    )
+
+
+def test_zero_match_validation_reports_unavailable_saccade_errors() -> None:
+    result = validation.validate_synthetic_domain(_no_detection_domain())
+
+    assert result["n_truth_saccades"] == 7
+    assert result["n_detected_saccades"] == 0
+    assert result["n_matched_saccades"] == 0
+    assert result["saccade_error"] == {
+        "amplitude_mae_deg": None,
+        "amplitude_bias_deg": None,
+        "direction_mae_deg": None,
+        "peak_velocity_rmse_deg_s": None,
+        "duration_mae_s": None,
+    }
+
+
+def test_all_unavailable_aggregate_reports_zero_n_and_null_statistics() -> None:
+    result = validation.within_domain_validation(
+        _no_detection_domain(), repetitions=2, first_seed=0
+    )
+
+    summary = result["summary"]["amplitude_mae_deg"]
+    assert summary["n"] == 0.0
+    assert summary["mean"] is None
+    assert summary["std"] is None
+    assert summary["ci_low"] is None
+    assert summary["ci_high"] is None
+
+
+def test_summary_block_excludes_unavailable_runs_and_keeps_numeric_zero() -> None:
+    mixed = validation._summary_block([None, 0.0, None, 2.0])
+    assert mixed["n"] == 2.0
+    assert mixed["mean"] == pytest.approx(1.0)
+
+    zero = validation._summary_block([0.0])
+    assert zero["mean"] == 0.0
+    assert zero["ci_low"] == 0.0
+
+    unavailable = validation._summary_block([None, None])
+    assert unavailable["n"] == 0.0
+    assert unavailable["mean"] is None
 
 
 def test_recording_validation_payload_edge_cases() -> None:

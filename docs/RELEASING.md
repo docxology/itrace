@@ -68,7 +68,7 @@ uv pip install --python "$WHEEL_ENV/bin/python" "$RELEASE_ASSETS"/itrace-*.whl
 
 Use external volume/cache/TMP/runtime bindings where the project's environment
 requires them. Smoke-test the sdist in another environment and inspect package
-assets. CI exercises Python 3.10-3.13 on Linux and an installed wheel with optional
+assets. CI exercises Python 3.12-3.15 on Linux and an installed wheel with optional
 dependencies absent. The development lane checks coverage, lint, format, typing,
 publication consistency, and figure hashes.
 

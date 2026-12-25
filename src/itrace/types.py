@@ -315,7 +315,7 @@ class SessionReport:
     psos: list[PSO] = field(default_factory=list)
     scanpath: str = ""
     main_sequence: NumericReportDict = field(default_factory=dict)
-    pupil: NumericReportDict = field(default_factory=dict)
+    pupil: dict[str, float | None] = field(default_factory=dict)
     quality: NumericReportDict = field(default_factory=dict)
     config: ReportPayload = field(default_factory=dict)
 

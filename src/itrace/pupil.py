@@ -191,7 +191,7 @@ def baseline_correct(
     return PupilStream(t=stream.t, size=corrected, unit=stream.unit)
 
 
-def quality_summary(stream: PupilStream, *, min_valid: float = 1e-6) -> dict[str, float]:
+def quality_summary(stream: PupilStream, *, min_valid: float = 1e-6) -> dict[str, float | None]:
     """Summarise pupil validity, blink burden and first-derivative dynamics."""
     if min_valid < 0.0:
         msg = "min_valid must be non-negative"
@@ -208,14 +208,15 @@ def quality_summary(stream: PupilStream, *, min_valid: float = 1e-6) -> dict[str
         positive_dt = np.empty(0, dtype=np.float64)
     median_dt = float(np.median(positive_dt)) if positive_dt.size else 0.0
 
-    peak_dilation = 0.0
-    peak_constriction = 0.0
+    peak_dilation: float | None = None
+    peak_constriction: float | None = None
     if n >= 2 and np.any(finite_positive):
         try:
             clean = interpolate_blinks(stream, min_valid=min_valid)
             velocity = np.gradient(clean.size, clean.t)
             finite_velocity = velocity[np.isfinite(velocity)]
             if finite_velocity.size:
+                finite_velocity = np.where(np.abs(finite_velocity) < 1e-12, 0.0, finite_velocity)
                 peak_dilation = float(np.max(finite_velocity))
                 peak_constriction = float(np.min(finite_velocity))
         except ValueError:

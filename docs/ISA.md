@@ -122,7 +122,7 @@ and tested in-tree.
 
 ## Constraints
 
-- Python ≥3.10; `uv`-managed; `src/itrace/` setuptools layout with `py.typed`.
+- Python ≥3.12; `uv`-managed; `src/itrace/` setuptools layout with `py.typed`.
 - Core runtime deps: `numpy`, `scipy` only. `pandas` for tabular IO.
 - Optional extras: `capture` (opencv-python, mediapipe), `dashboard`
   (streamlit, plotly), `figures` (matplotlib), `web` (FastAPI/uvicorn +
@@ -408,7 +408,7 @@ clean `mypy --strict`, all evidenced by real captured command output.
 - [x] ISC-191: Package, lockfile, live API, citation, release notes, manuscript date, verification ledger, figure manifest, and current traceability metadata use the same version and reserved version DOI; the existing Zenodo concept DOI is preserved.
 - [x] ISC-192: Real metadata/artifact corruption fails the release gate, including mismatched versions/dates/DOIs, changed bytes, duplicate or escaping paths, empty inventories, and invalid PDF headers.
 - [x] ISC-193: Asset inventories bind full Git SHAs and payload SHA-256 values, reject ambiguous/nonregular/empty payloads, and refuse to overwrite existing inventories.
-- [x] ISC-194: CI declares core-only Python 3.10-3.13 wheel checks, development gates, and sdist installation/import checks for figures, web, dashboard, capture, and all extras. Hosted execution is separate evidence and must pass on the release commit before publication.
+- [x] ISC-194: CI declares core-only Python 3.12-3.15 wheel checks, development gates, and sdist installation/import checks for figures, web, dashboard, capture, and all extras. Hosted execution is separate evidence and must pass on the release commit before publication.
 - [x] ISC-195: Synthetic-domain validation chooses missing-gaze preprocessing from finite-input masks before analysis, records actual interpolation/removal, and preserves long-gap errors. Every seeded dropout run is checked; clean runs report no preprocessing. Numerical-library exceptions do not select the benchmark method.
 
 ### Statistical and scholarly correction pass (October 2026 development)
@@ -421,6 +421,13 @@ clean `mypy --strict`, all evidenced by real captured command output.
 - [x] ISC-201: Uncertainty graphics preserve reported endpoints and disclose valid draws; transition graphics show observed denominators and distinguish unobserved rows from estimated zero probabilities.
 - [x] ISC-202: Manuscript methods, captions, discussion, limitations, and README withdraw unsupported real-error bounds, universal clinical exponent ranges, blanket competitor deficits, automatic bootstrap coverage, and entropy-normalization claims. Primary sources and access limits are recorded.
 - [x] ISC-203: Revised figures, four manuscript formats, traceability, and current verification ledger are regenerated and inspected; local source and artifact gates pass, with hosted acceptance bound to the pushed commit by the CI workflow.
+
+### Honest-unavailable metrics and local boundary remediation (December 2026)
+
+- [x] ISC-204: The loopback Host boundary also rejects cross-origin (`Origin` or `Sec-Fetch-Site: cross-site`) requests of every method, so cross-site GETs cannot trigger expensive diagnostic computations; same-origin requests and direct top-level navigation remain reachable.
+- [x] ISC-205: NaN-safe PSO peak selection ignores non-finite speed samples, and Savitzky-Golay differentiation on traces containing NaN leaves those samples non-finite.
+- [x] ISC-206: External benchmark and synthetic-domain error metrics report JSON `null` when no matched or usable observations exist, exclude unavailable values from aggregates, and retain numeric `0.0` for genuine zero error; amplitude comparison counts are exposed.
+- [x] ISC-207: Pupil quality summaries report `null` peak velocities when interpolation or differentiation is unavailable, while a valid constant trace reports numeric `0.0` and independent validity/blink/cadence diagnostics remain intact.
 
 The October source gate reports 737 passed, 2 skipped and 91.05% combined
 statement-and-branch coverage over the frozen source digest in the current ledger.
