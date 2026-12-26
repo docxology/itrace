@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
-SKIP_PARTS = ("node_modules", ".venv", "output/", "target/")
+SKIP_PARTS = ("node_modules", ".venv", "output/", "target/", "manuscript/resolved/")
 
 
 def _documentation_files() -> list[Path]:
