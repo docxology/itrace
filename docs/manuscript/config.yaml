@@ -28,3 +28,36 @@ render:
 bibliography: references.bib
 fail_on_missing: true
 link-citations: true
+
+# Canonical ordered section list for the docxology public-repository standard
+# and scripts/render_manuscript.py.
+# Token-hydrated sections live in docs/manuscript/resolved/; the top-level sources are the template inputs.
+files:
+  - "resolved/00_abstract.md"
+  - "resolved/01_introduction.md"
+  - "resolved/02a_architecture.md"
+  - "resolved/02b_geometry.md"
+  - "resolved/02c_velocity_and_events.md"
+  - "resolved/02d_dynamics_and_encoding.md"
+  - "resolved/02e_pupillometry.md"
+  - "resolved/02f_capture_shell.md"
+  - "resolved/02g_forward_model.md"
+  - "resolved/02h_noise_model_and_statistics.md"
+  - "resolved/02i_descriptive_and_distribution_statistics.md"
+  - "resolved/02j_advanced_detection_and_similarity.md"
+  - "resolved/03_graphical_abstract.md"
+  - "resolved/03a_ground_truth_recovery.md"
+  - "resolved/03b_pupillometry_results.md"
+  - "resolved/03c_closed_loop.md"
+  - "resolved/03d_noise_sensitivity.md"
+  - "resolved/03e_reproducibility.md"
+  - "resolved/03ez_empirical_pilot.md"
+  - "resolved/03f_figure_gallery.md"
+  - "resolved/03g_scanpath_and_temporal.md"
+  - "resolved/04_discussion.md"
+  - "resolved/05_limitations.md"
+  - "resolved/06_conclusion.md"
+  - "resolved/99_references.md"
+  - "resolved/S01_statistical_methods.md"
+  - "resolved/S02_software_architecture.md"
+  - "resolved/S03_resampling_and_inference.md"
