@@ -62,3 +62,11 @@ Empirical session ledgers: `empirical_sessions_manifest.json`,
 `empirical_sessions_summary.json`, `empirical_pilot_metrics.json`,
 `figure_manifest.json`, `verification_metrics.json` — machine-readable evidence
 files; see the manuscript for their interpretation.
+
+## Repository standard
+
+- [Documentation index](documentation-index.md) — index of standard and existing documents
+- [Repository standard](repository-standard.md) — the docxology public-repository standard
+- [Verification](verification.md) — reproducible commands and evidence
+- Guides: [getting started](guides/getting-started.md), [testing](guides/testing.md), [manuscript rendering](guides/manuscript-rendering.md), [versioning and releases](guides/versioning-and-releases.md)
+
