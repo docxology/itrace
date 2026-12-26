@@ -4,7 +4,7 @@
   "name": "itrace",
   "description": "Documentation \u00b7 Manuscript",
   "version": "0.5.0",
-  "license": "https://spdx.org/licenses/Apache-2.0",
+  "license": "https://spdx.org/licenses/MIT",
   "codeRepository": "https://github.com/docxology/itrace",
   "author": [
     {
