@@ -13,7 +13,9 @@ SKIP_PARTS = ("node_modules", ".venv", "output/", "target/", "manuscript/resolve
 
 def _documentation_files() -> list[Path]:
     files = [ROOT / "README.md", ROOT / "STANDALONE.md", ROOT / "CHANGELOG.md"]
-    files += sorted((ROOT / "docs").rglob("*.md"))
+    files += sorted(
+        p for p in (ROOT / "docs").rglob("*.md") if "manuscript/resolved/" not in p.as_posix()
+    )
     return [p for p in files if p.is_file()]
 
 
