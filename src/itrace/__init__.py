@@ -54,7 +54,8 @@ from .types import (
     SessionReport,
     SmoothPursuit,
 )
-from .version import __version__
+
+__version__ = "0.5.0"
 
 __all__ = [
     "AOI",
