@@ -67,5 +67,5 @@ This publication adds no participant or reference-device acquisition. It does
 not establish device accuracy, population or device generality, or nominal
 bootstrap interval coverage. The existing empirical evidence remains a
 single-participant, single-device, five-session diagnostic pilot. External
-agreement studies and broader sampling remain in the [roadmap](../../TODO.md)
+agreement studies and broader sampling remain in the [roadmap](../TODO.md)
 and [validation protocols](../VALIDATION_PROTOCOLS.md).

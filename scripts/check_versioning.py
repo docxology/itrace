@@ -92,6 +92,14 @@ def main(argv: list[str] | None = None) -> int:
         newest == recorded,
         f"newest CHANGELOG release {newest!r} vs pyproject {recorded!r}",
     )
+    version_file = root / "VERSION"
+    if version_file.is_file():
+        vf = version_file.read_text(encoding="utf-8").strip()
+        check(
+            "versioning.version_file",
+            vf == recorded,
+            f"VERSION file {vf!r} vs pyproject {recorded!r}",
+        )
     for line in lines:
         print(line)
     print(f"version={recorded!r} ok={not failures}")

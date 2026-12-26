@@ -38,3 +38,5 @@ indexes the prior standalone build and the published reader workflow.
 - [Scripts and generated outputs](scripts.md)
 - [Statistical methods](statistics.md) and [figure implementation](visualization.md)
 - [Headless tests](tests.md)
+
+- [API reference](../api/README.md) — generated module and function index for `itrace`.

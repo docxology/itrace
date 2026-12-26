@@ -25,6 +25,7 @@ workflow; original scientific publications and historical evidence remain unchan
 - [Canonical manuscript](manuscript/README.md)
 - [Offline published-reader render](PUBLISHED_READER.md)
 - [Developer guides](developer/README.md)
+- [API reference](api/README.md) — generated module and function index for `itrace`
 - [Design](DESIGN.md), [acceptance criteria](ISA.md), and [backlog](TODO.md)
 
 ## How to run
