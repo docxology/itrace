@@ -139,6 +139,9 @@ def test_version_consistency() -> None:
     package_json = ROOT / "package.json"
     if package_json.is_file():
         assert json.loads(package_json.read_text(encoding="utf-8")).get("version") == version
+    version_file = ROOT / "VERSION"
+    if version_file.is_file():
+        assert version_file.read_text(encoding="utf-8").strip() == version
     cargo = ROOT / "Cargo.toml"
     if cargo.is_file():
         match = re.search(
