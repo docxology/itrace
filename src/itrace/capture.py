@@ -21,14 +21,16 @@ import base64
 import csv
 import math
 import os
+import re
 import time
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from contextlib import ExitStack, closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
+from numpy.typing import NDArray
 
 from .geometry import iris_offset_to_gaze_angle
 from .types import (
@@ -465,20 +467,109 @@ def iris_landmarks_to_capture_sample(
     )
 
 
+_FACE_MODEL_ENV = "ITRACE_FACE_LANDMARKER_MODEL"
+_Detector = Callable[[NDArray[np.uint8], float], FloatArray | None]
+
+
+def _local_model_path(configured: str) -> Path:
+    """Reject network shares and URIs before any filesystem lookup."""
+    name = configured.replace("\\", "/")
+    # Preserve Windows drive letters, including on hosts that parse POSIX paths.
+    if name.startswith("//") or "://" in name or re.match(r"^[A-Za-z][A-Za-z0-9+.-]+:", name):
+        raise RuntimeError(f"Set {_FACE_MODEL_ENV} to a local file, without a URI or share prefix.")
+    return Path(configured)
+
+
+def _face_model_path(mp: Any, configured: str | None) -> Path | None:
+    """Select legacy Face Mesh only when no Tasks model has been requested."""
+    mesh = getattr(getattr(mp, "solutions", None), "face_mesh", None)
+    if not configured and callable(getattr(mesh, "FaceMesh", None)):
+        return None
+    vision = getattr(getattr(mp, "tasks", None), "vision", None)
+    if not hasattr(vision, "FaceLandmarker"):
+        msg = "MediaPipe Tasks FaceLandmarker is unavailable. Run uv sync --locked --extra capture."
+        raise RuntimeError(msg)
+    if configured:
+        path = _local_model_path(configured)
+        try:
+            if path.is_file():
+                return path.absolute()
+        except OSError:
+            pass
+    msg = f"Set {_FACE_MODEL_ENV} to a local face_landmarker.task file (see README.md)."
+    raise RuntimeError(msg)
+
+
+def _face_coordinates(points: Sequence[Any]) -> FloatArray:
+    """Preserve the normalized XYZ order used by the existing iris estimators."""
+    if len(points) <= max(EYE_BOX_LANDMARKS):
+        raise RuntimeError("MediaPipe face landmarks are missing the required iris points.")
+    return np.array([[p.x, p.y, p.z] for p in points], dtype=np.float64)
+
+
+def _video_timestamp_ms(elapsed_s: float, previous_ms: int) -> int:
+    """Round down for Tasks, advancing ties without modifying the capture clock."""
+    return max(previous_ms + 1, int(elapsed_s * 1000))
+
+
+@contextmanager
+def _face_detector(mp: Any, model_path: Path | None) -> Iterator[_Detector]:
+    """Open one synchronous detector per stream, before any camera access."""
+    if model_path is None:
+        with mp.solutions.face_mesh.FaceMesh(refine_landmarks=True, max_num_faces=1) as mesh:
+
+            def detect_mesh(rgb: NDArray[np.uint8], _elapsed_s: float) -> FloatArray | None:
+                faces = mesh.process(rgb).multi_face_landmarks
+                return _face_coordinates(faces[0].landmark) if faces else None
+
+            yield detect_mesh
+        return
+
+    try:
+        vision = mp.tasks.vision
+        options = vision.FaceLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(model_path)),
+            running_mode=vision.RunningMode.VIDEO,
+            num_faces=1,
+        )
+        detector = vision.FaceLandmarker.create_from_options(options)
+    except (IndexError, OSError, RuntimeError, ValueError):
+        # Backend errors can include a local path and reach browser diagnostics.
+        msg = f"Cannot load Face Landmarker. Check the model file set by {_FACE_MODEL_ENV}."
+        raise RuntimeError(msg) from None
+
+    with detector:
+        previous_ms = -1
+
+        def detect_video(rgb: NDArray[np.uint8], elapsed_s: float) -> FloatArray | None:
+            nonlocal previous_ms
+            previous_ms = _video_timestamp_ms(elapsed_s, previous_ms)
+            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            faces = detector.detect_for_video(image, previous_ms).face_landmarks
+            return _face_coordinates(faces[0]) if faces else None
+
+        yield detect_video
+
+
 @dataclass(slots=True)
 class WebcamSource:
     """Live webcam capture + MediaPipe landmark extraction (optional backend).
 
-    Construction validates that the ``capture`` extra is installed and surfaces
-    a clear, actionable error otherwise -- callers never see a bare
-    ``ModuleNotFoundError`` from deep inside the stack.
+    Set ``ITRACE_FACE_LANDMARKER_MODEL`` to a local Tasks bundle before
+    construction. Without it, capture requires legacy Face Mesh. Construction
+    checks the dependencies and model path. Streaming loads the detector
+    before opening the camera.
     """
 
     camera_index: int = 0
     max_angle_deg: float = 25.0
     _cv2: object = field(default=None, repr=False)
     _mp_face: object = field(default=None, repr=False)
+    _model_path: Path | None = field(init=False, repr=False)
     timestamp_origin_s: float | None = field(default=None, kw_only=True)
+    _stop_requested: Callable[[], bool] = field(
+        default=lambda: False, kw_only=True, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         if self.timestamp_origin_s is not None:
@@ -492,27 +583,44 @@ class WebcamSource:
             if not valid_origin:
                 msg = "timestamp_origin_s must be finite"
                 raise ValueError(msg)
-        self._cv2, mp = _require_capture_deps()
-        self._mp_face = mp.solutions.face_mesh.FaceMesh
+        self._cv2, self._mp_face = _require_capture_deps()
+        self._model_path = _face_model_path(self._mp_face, os.environ.get(_FACE_MODEL_ENV))
+
+    def _open_detector(self, resources: ExitStack) -> _Detector:
+        cv2: Any = self._cv2
+        detect = resources.enter_context(_face_detector(self._mp_face, self._model_path))
+        return lambda frame, elapsed: detect(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), elapsed)
+
+    def _open_camera(self, resources: ExitStack) -> Callable[[], tuple[bool, Any]]:
+        cv2: Any = self._cv2
+        cap = cv2.VideoCapture(self.camera_index)
+        resources.callback(cap.release)
+        if not cap.isOpened() and not self._stop_requested():
+            msg = f"could not open camera index {self.camera_index}"
+            raise RuntimeError(msg)
+        return lambda: cap.read()
 
     def _iter_webcam_frames(
         self,
         max_frames: int | None = None,
-    ) -> Iterator[_WebcamFrame]:
-        """Yield camera frames with optional Face Mesh landmarks."""
-        cv2 = self._cv2
-        cap = cv2.VideoCapture(self.camera_index)  # type: ignore[attr-defined]
-        if not cap.isOpened():
-            msg = f"could not open camera index {self.camera_index}"
-            raise RuntimeError(msg)
-        try:
-            face_mesh_cls = self._mp_face
-            face_mesh = face_mesh_cls(refine_landmarks=True, max_num_faces=1)  # type: ignore[operator]
+    ) -> Generator[_WebcamFrame, None, None]:
+        """Yield camera frames with optional iris landmarks."""
+        with ExitStack() as resources:
+            if self._stop_requested():
+                return
+            detect = self._open_detector(resources)
+            if self._stop_requested():
+                return
+            read = self._open_camera(resources)
             read_count = 0
             yielded = 0
             start = time.monotonic()
             while max_frames is None or read_count < max_frames:
-                ok, frame = cap.read()
+                # Opening the device can block too. Once a read starts, the
+                # owner must finish handling that frame even if Stop arrives.
+                if self._stop_requested():
+                    return
+                ok, frame = read()
                 frame_index = read_count
                 read_count += 1
                 if not ok:
@@ -521,12 +629,8 @@ class WebcamSource:
                 elapsed = now - start
                 t = now - (start if self.timestamp_origin_s is None else self.timestamp_origin_s)
                 fps = read_count / elapsed if elapsed > 0.0 else 0.0
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)  # type: ignore[attr-defined]
-                result = face_mesh.process(rgb)  # type: ignore[attr-defined]
-                landmarks: FloatArray | None = None
-                if result.multi_face_landmarks:
-                    lm = result.multi_face_landmarks[0].landmark
-                    landmarks = np.array([[p.x, p.y, p.z] for p in lm], dtype=np.float64)
+                landmarks = detect(frame, elapsed)
+                if landmarks is not None:
                     yielded += 1
                 yield _WebcamFrame(
                     frame=frame,
@@ -537,23 +641,20 @@ class WebcamSource:
                     if landmarks is not None and elapsed > 0.0
                     else fps,
                 )
-        finally:
-            cap.release()
-            if "face_mesh" in locals():
-                face_mesh.close()
 
-    def frames(self, max_frames: int | None = None) -> Iterator[CaptureSample]:  # pragma: no cover
+    def frames(self, max_frames: int | None = None) -> Iterator[CaptureSample]:
         """Yield timestamped capture samples from the live camera."""
-        for webcam_frame in self._iter_webcam_frames(max_frames=max_frames):
-            if webcam_frame.landmarks is None:
-                continue
-            yield iris_landmarks_to_capture_sample(
-                webcam_frame.landmarks,
-                t=webcam_frame.timestamp_s,
-                frame_index=webcam_frame.frame_index,
-                fps_estimate_hz=webcam_frame.fps_estimate_hz,
-                max_angle_deg=self.max_angle_deg,
-            )
+        with closing(self._iter_webcam_frames(max_frames=max_frames)) as frames:
+            for webcam_frame in frames:
+                if webcam_frame.landmarks is None:
+                    continue
+                yield iris_landmarks_to_capture_sample(
+                    webcam_frame.landmarks,
+                    t=webcam_frame.timestamp_s,
+                    frame_index=webcam_frame.frame_index,
+                    fps_estimate_hz=webcam_frame.fps_estimate_hz,
+                    max_angle_deg=self.max_angle_deg,
+                )
 
     def gaze_frames(
         self, max_frames: int | None = None
@@ -571,13 +672,13 @@ class WebcamSource:
     ) -> Iterator[LiveFrameSample]:  # pragma: no cover
         """Yield capture samples with live eye crops for the HTML orchestrator."""
         cv2 = self._cv2
-        for webcam_frame in self._iter_webcam_frames(max_frames=max_frames):
-            frame = webcam_frame.frame
-            frame_height, frame_width = int(frame.shape[0]), int(frame.shape[1])
-            if webcam_frame.landmarks is None:
-                eye_box = _default_eye_box(frame_width, frame_height)
-                yield LiveFrameSample(
-                    capture=CaptureSample(
+        with closing(self._iter_webcam_frames(max_frames=max_frames)) as frames:
+            for webcam_frame in frames:
+                frame = webcam_frame.frame
+                frame_height, frame_width = int(frame.shape[0]), int(frame.shape[1])
+                if webcam_frame.landmarks is None:
+                    eye_box = _default_eye_box(frame_width, frame_height)
+                    capture = CaptureSample(
                         frame_index=webcam_frame.frame_index,
                         timestamp_s=webcam_frame.timestamp_s,
                         gaze=GazeSample(
@@ -593,7 +694,23 @@ class WebcamSource:
                         ),
                         fps_estimate_hz=webcam_frame.fps_estimate_hz,
                         quality={"face_detected": 0.0},
-                    ),
+                    )
+                else:
+                    capture = iris_landmarks_to_capture_sample(
+                        webcam_frame.landmarks,
+                        t=webcam_frame.timestamp_s,
+                        frame_index=webcam_frame.frame_index,
+                        fps_estimate_hz=webcam_frame.fps_estimate_hz,
+                        max_angle_deg=self.max_angle_deg,
+                    )
+                    eye_box = eye_box_from_landmarks(
+                        webcam_frame.landmarks,
+                        frame_width=frame_width,
+                        frame_height=frame_height,
+                        padding_fraction=crop_padding_fraction,
+                    )
+                yield LiveFrameSample(
+                    capture=capture,
                     frame_width=frame_width,
                     frame_height=frame_height,
                     eye_box=eye_box,
@@ -604,32 +721,6 @@ class WebcamSource:
                         jpeg_quality=jpeg_quality,
                     ),
                 )
-                continue
-            capture = iris_landmarks_to_capture_sample(
-                webcam_frame.landmarks,
-                t=webcam_frame.timestamp_s,
-                frame_index=webcam_frame.frame_index,
-                fps_estimate_hz=webcam_frame.fps_estimate_hz,
-                max_angle_deg=self.max_angle_deg,
-            )
-            eye_box = eye_box_from_landmarks(
-                webcam_frame.landmarks,
-                frame_width=frame_width,
-                frame_height=frame_height,
-                padding_fraction=crop_padding_fraction,
-            )
-            yield LiveFrameSample(
-                capture=capture,
-                frame_width=frame_width,
-                frame_height=frame_height,
-                eye_box=eye_box,
-                eye_crop_jpeg=encode_eye_crop_jpeg_base64(
-                    frame,
-                    eye_box,
-                    cv2_module=cv2,
-                    jpeg_quality=jpeg_quality,
-                ),
-            )
 
 
 def _require_cv2() -> Any:
@@ -659,11 +750,4 @@ def _require_capture_deps() -> tuple[Any, Any]:
             f"Missing module: {exc.name}"
         )
         raise RuntimeError(msg) from exc
-    if not hasattr(mp, "solutions") or not hasattr(mp.solutions, "face_mesh"):
-        msg = (
-            "Webcam capture needs MediaPipe's legacy Face Mesh solutions API. "
-            "Use the project lockfile or install the 'capture' extra, which pins "
-            "a compatible mediapipe range."
-        )
-        raise RuntimeError(msg)
     return cv2, mp

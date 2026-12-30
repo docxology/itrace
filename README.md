@@ -74,7 +74,7 @@ the release and manuscript citation metadata stay aligned. See
 | Synthetic validation | `validation` | within-domain recovery, cross-domain stability, live plausibility diagnostics |
 | External event benchmarks | `benchmark` | caller-supplied truth/comparator scoring; no bundled device validation |
 | Guided empirical sessions | `experiments` | derived live trial protocols and session-specific quality/target-residual reports |
-| Live capture (optional) | `capture` | OpenCV + MediaPipe Face Mesh iris landmarks, binocular diagnostics, relative proxy |
+| Live capture (optional) | `capture` | OpenCV + MediaPipe Face Landmarker or legacy Face Mesh, binocular diagnostics, relative proxy |
 | Local HTML orchestrator (optional) | `live` | FastAPI/WebSocket backend + native Canvas/SVG diagnostics |
 | Private visual study (optional) | `study`, `live.study_*`, `study_cli` | frozen local PNG protocol, measured setup, calibration, responses, durable private records |
 
@@ -89,12 +89,35 @@ uv run itrace demo             # synthesize → analyse → print recovered even
 Optional backends (not required for the core or the tests):
 
 ```bash
-uv sync --extra capture        # opencv-python + MediaPipe Face Mesh backend
+uv sync --locked --python 3.12 --extra capture  # OpenCV + MediaPipe
 uv sync --extra dashboard      # streamlit + plotly (live dashboard)
 uv sync --extra figures        # matplotlib (publication figures)
 uv sync --extra web            # FastAPI + uvicorn local HTML orchestrator
-uv sync --extra all            # capture + dashboard + figures + web
+uv sync --locked --python 3.12 --extra all      # capture + dashboard + figures + web
 ```
+
+### Webcam model setup
+
+For `record`, `camera-probe`, `live-html` and `study`, the locked MediaPipe
+package needs a local **Face Landmarker** model. See Google's
+[model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker#models).
+Save the [official float16 version 1 bundle](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
+outside the checkout and set its path in the shell launching iTrace. For example,
+if you saved the file under `$HOME/models`, run
+
+```bash
+export ITRACE_FACE_LANDMARKER_MODEL="$HOME/models/face_landmarker.task"
+```
+
+iTrace never downloads the model. It rejects URIs and network share paths
+(UNC) before checking the file. Use local storage and verify that any mounted
+directory, mapped drive or symbolic link also points to local storage. Keep
+the model URL, revision and file SHA-256 with your local setup notes.
+
+An explicit path selects Tasks. With the variable unset, installations that
+provide legacy Face Mesh still use it. Core analysis and replay need no model.
+See the [headless capture checks](docs/DEVELOPMENT.md#headless-capture-checks)
+to test the model without a webcam.
 
 ## CLI
 
@@ -146,7 +169,8 @@ uv run python scripts/generate_figures.py --reuse-empirical-summaries
 
 The separate `study` interface runs a local, single-participant visual task from
 a versioned private manifest and hash-bound PNGs. It requires the existing
-`capture` and `web` extras. Measure display dimensions and viewing distance,
+`capture` and `web` extras and [webcam model setup](#webcam-model-setup).
+Measure display dimensions and viewing distance,
 confirm private derived storage, and enter fullscreen before starting capture.
 Window and display pixel dimensions are detected automatically. Physical screen
 dimensions and eye-to-screen distance still require measurement. A stopped or
@@ -190,6 +214,14 @@ release evidence are unchanged by this interface.
 `live-html` remains the separate diagnostic workflow; it does not run the private
 PNG trial protocol or write private-study session bundles.
 
+**Stop** closes the diagnostic WebSocket. Once the server sees the disconnect,
+it skips opening the camera if the detector is still loading. If the camera
+is opening, it releases the device without starting a read. A read already in
+progress may finish, but its result is discarded. Samples already retained
+remain available for export. The page can stop displaying frames before the
+device finishes closing. If Start reports that capture is busy, wait for
+cleanup and retry. Only one stream can own this server's camera at a time.
+
 `itrace live-html` runs a local, single-user FastAPI app whose browser page is
 only a thin orchestrator. The Python backend still owns webcam capture,
 MediaPipe landmark extraction, gaze/pupil estimation, event detection, rolling
@@ -215,10 +247,11 @@ suite from the browser, plots per-domain saccade-recovery F1 with bootstrap
 intervals, and keeps live webcam diagnostics explicitly labelled as
 plausibility checks rather than reference-device validation.
 
-Run it locally:
+After [webcam model setup](#webcam-model-setup), run it locally with
 
 ```bash
-uv run --extra capture --extra web itrace live-html --camera 0 --output-dir output/live-html
+uv run --locked --python 3.12 --extra capture --extra web itrace live-html \
+  --camera 0 --output-dir output/live-html
 ```
 
 For the single-pilot empirical recording used by the manuscript case-study

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import base64
 import csv
+import os
 import sys
+import threading
+import time
+from contextlib import ExitStack, closing
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -114,29 +118,6 @@ def test_eye_box_from_landmarks_bounds_both_eyes_and_clamps() -> None:
     )
     assert edge_box.x == 0
     assert edge_box.width <= 64
-
-
-def test_eye_crop_jpeg_base64_uses_supplied_encoder() -> None:
-    class FakeCv2:
-        IMWRITE_JPEG_QUALITY = 1
-
-        @staticmethod
-        def imencode(_ext: str, image: np.ndarray, params: list[int]) -> tuple[bool, np.ndarray]:
-            assert image.shape == (12, 20, 3)
-            assert params == [FakeCv2.IMWRITE_JPEG_QUALITY, 90]
-            return True, np.frombuffer(b"jpeg-bytes", dtype=np.uint8)
-
-    frame = np.zeros((40, 60, 3), dtype=np.uint8)
-    uri = capture.encode_eye_crop_jpeg_base64(
-        frame,
-        capture.EyeBox(x=5, y=6, width=20, height=12),
-        cv2_module=FakeCv2,
-        jpeg_quality=90,
-    )
-
-    prefix = "data:image/jpeg;base64,"
-    assert uri.startswith(prefix)
-    assert base64.b64decode(uri.removeprefix(prefix)) == b"jpeg-bytes"
 
 
 def test_capture_samples_write_gaze_and_pupil_csv(tmp_path) -> None:
@@ -262,24 +243,214 @@ def test_iris_landmarks_rejects_bad_shape_and_nonfinite() -> None:
         capture.iris_landmarks_to_sample(bad, t=0.0)
 
 
-def test_require_capture_deps_raises_clear_error() -> None:  # ISC-44
-    if find_spec("cv2") is not None and find_spec("mediapipe") is not None:
-        cv2, mp = capture._require_capture_deps()
-        assert cv2 is not None
-        assert hasattr(mp, "solutions")
-        assert hasattr(mp.solutions, "face_mesh")
-    else:
-        with pytest.raises(RuntimeError, match="capture"):
-            capture._require_capture_deps()
-
-
-def test_webcam_source_construction_errors_without_deps() -> None:  # ISC-44
-    if find_spec("cv2") is not None and find_spec("mediapipe") is not None:
-        source = capture.WebcamSource()
-        assert hasattr(source, "frames")
-    else:
+def test_webcam_source_checks_dependencies_before_camera_access() -> None:  # ISC-44
+    if find_spec("cv2") is None or find_spec("mediapipe") is None:
         with pytest.raises(RuntimeError, match="uv sync --extra capture"):
             capture.WebcamSource()
+        return
+
+    _, mp = capture._require_capture_deps()
+    mesh = getattr(getattr(mp, "solutions", None), "face_mesh", None)
+    if not os.environ.get("ITRACE_FACE_LANDMARKER_MODEL") and not hasattr(mesh, "FaceMesh"):
+        with pytest.raises(RuntimeError, match="ITRACE_FACE_LANDMARKER_MODEL"):
+            capture.WebcamSource()
+    else:
+        assert isinstance(capture.WebcamSource(), capture.CaptureBackend)
+
+
+def test_video_timestamps_advance_on_submillisecond_frames() -> None:
+    times = []
+    previous = -1
+    for elapsed in (0.0, 0.0002, 0.0009, 0.0337):
+        previous = capture._video_timestamp_ms(elapsed, previous)
+        times.append(previous)
+    assert times == [0, 1, 2, 33]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        r"\\host\share\face.task",
+        r"\\?\UNC\host\share\face.task",
+        "//host/share/face.task",
+        r"/\host/share/face.task",
+        r"\/host\share\face.task",
+        "smb://host/share/face.task",
+        "https://host/face.task",
+        "file://host/share/face.task",
+        "file:/face.task",
+    ],
+)
+def test_network_model_names_are_rejected_lexically(name: str) -> None:
+    with pytest.raises(RuntimeError, match="ITRACE_FACE_LANDMARKER_MODEL") as exc:
+        capture._local_model_path(name)
+    assert name not in str(exc.value)
+
+
+@pytest.mark.parametrize("name", ["models/face.task", "/models/face.task", r"C:\models\face.task"])
+def test_local_model_names_are_preserved(name: str) -> None:
+    assert capture._local_model_path(name) == Path(name)
+
+
+class _AnnotatedStream(capture.WebcamSource):
+    """Replay three synthetic images with precomputed geometry and a missing first face."""
+
+    def __post_init__(self) -> None:
+        self._model_path = None
+        self.images = [np.full((64, 96, 3), shade, dtype=np.uint8) for shade in (0, 100, 200)]
+        self.annotations = {
+            id(self.images[0]): None,
+            id(self.images[1]): _landmarks_with_iris(0.0),
+            id(self.images[2]): _landmarks_with_iris(0.01),
+        }
+        self.stop_on_second_read: threading.Event | None = None
+        self.released: list[str] = []
+        self.reads: list[float] = []
+        self.detections: list[tuple[float, float]] = []
+
+    def _iter_webcam_frames(self, max_frames: int | None = None):
+        # Keep a strong reference so garbage collection cannot mask a missing close().
+        self.native_stream = super()._iter_webcam_frames(max_frames)
+        return self.native_stream
+
+    def _open_detector(self, resources: ExitStack):
+        resources.callback(self.released.append, "detector")
+
+        def detect(frame: np.ndarray, elapsed: float) -> np.ndarray | None:
+            self.detections.append((elapsed, time.monotonic()))
+            return self.annotations[id(frame)]
+
+        return detect
+
+    def _open_camera(self, resources: ExitStack):
+        resources.callback(self.released.append, "camera")
+        frames = iter(self.images)
+
+        def read() -> tuple[bool, np.ndarray]:
+            frame = next(frames)
+            if self.stop_on_second_read is not None and len(self.reads) == 1:
+                self.stop_on_second_read.set()
+            self.reads.append(time.monotonic())
+            return True, frame
+
+        return read
+
+
+@pytest.mark.parametrize("origin", [None, 0.0])
+@pytest.mark.parametrize("stop_during_read", [False, True])
+def test_synthetic_stream_keeps_native_clock_and_frame_ownership(
+    origin: float | None, stop_during_read: bool
+) -> None:
+    stopped = threading.Event()
+    source = _AnnotatedStream(timestamp_origin_s=origin, _stop_requested=stopped.is_set)
+    if stop_during_read:
+        source.stop_on_second_read = stopped
+    before = time.monotonic()
+    with closing(source.frames()) as stream:
+        sample = next(stream)
+        assert sample.frame_index == 1  # Missing faces still count as native frames.
+        elapsed, detected = source.detections[1]
+        assert 0 <= elapsed <= detected - before
+        assert sample.timestamp_s == sample.gaze.t
+        if origin is None:
+            assert sample.timestamp_s == elapsed
+        else:
+            assert source.reads[1] <= sample.timestamp_s <= detected
+        assert not source.released
+        if stop_during_read:
+            assert next(stream, None) is None
+    assert len(source.reads) == len(source.detections) == 2
+    assert source.released == ["camera", "detector"]
+
+
+def test_synthetic_live_stream_retains_missing_face_and_closes_early() -> None:
+    source = _AnnotatedStream(_cv2=pytest.importorskip("cv2"), timestamp_origin_s=0.0)
+    with closing(source.live_frames()) as stream:
+        missing, seen = next(stream), next(stream)
+        assert missing.capture.frame_index == 0
+        assert missing.capture.quality["face_detected"] == 0.0
+        assert np.isnan(missing.capture.gaze.x)
+        assert seen.capture.frame_index == 1
+        assert seen.capture.quality["face_detected"] == 1.0
+        for index, frame in enumerate((missing, seen)):
+            assert source.reads[index] <= frame.capture.timestamp_s <= source.detections[index][1]
+            assert frame.eye_crop_jpeg.startswith("data:image/jpeg;base64,")
+        assert not source.released
+    assert len(source.reads) == 2
+    assert source.released == ["camera", "detector"]
+
+
+def test_tasks_model_errors_hide_local_paths(tmp_path: Path) -> None:
+    mp = pytest.importorskip("mediapipe")
+    if not hasattr(getattr(getattr(mp, "tasks", None), "vision", None), "FaceLandmarker"):
+        pytest.skip("Tasks FaceLandmarker is unavailable on this legacy installation")
+    model = tmp_path / "invalid.task"
+    for path in (model, tmp_path):
+        with pytest.raises(RuntimeError, match="ITRACE_FACE_LANDMARKER_MODEL") as exc:
+            capture._face_model_path(mp, str(path))
+        assert str(tmp_path) not in str(exc.value)
+
+    model.write_bytes(b"invalid task bundle")
+    assert capture._face_model_path(mp, str(model)) == model
+    with (
+        pytest.raises(RuntimeError, match="ITRACE_FACE_LANDMARKER_MODEL") as exc,
+        capture._face_detector(mp, model),
+    ):
+        pytest.fail("An invalid model must fail before opening a camera")
+    assert str(tmp_path) not in str(exc.value)
+
+
+def test_tasks_normalized_coordinates_preserve_iris_order() -> None:
+    containers = pytest.importorskip("mediapipe.tasks.python.components.containers")
+    expected = _landmarks_with_per_eye_iris(0.02, -0.01)
+    points = [containers.NormalizedLandmark(x=x, y=y, z=z) for x, y, z in expected]
+    landmarks = capture._face_coordinates(points)
+    np.testing.assert_array_equal(landmarks, expected, strict=True)
+    with pytest.raises(RuntimeError, match="iris"):
+        capture._face_coordinates(points[:468])
+
+
+def test_tasks_face_landmarker_headless() -> None:
+    """Exercise the configured Tasks model on synthetic RGB pixels only."""
+    if not os.environ.get("ITRACE_FACE_LANDMARKER_MODEL"):
+        pytest.skip("Supply ITRACE_FACE_LANDMARKER_MODEL for the offline model smoke test")
+    pytest.importorskip("cv2")
+    pytest.importorskip("mediapipe")
+    source = capture.WebcamSource(timestamp_origin_s=0.0)
+    assert source._model_path is not None
+    assert str(source._model_path) not in repr(source)
+    rgb = np.zeros((128, 128, 3), dtype=np.uint8)
+    with capture._face_detector(source._mp_face, source._model_path) as detect:
+        assert detect(rgb, 0.0) is None
+        assert detect(rgb, 0.0002) is None
+        assert detect(rgb, 0.033) is None
+
+
+def test_legacy_face_mesh_headless() -> None:
+    mp = pytest.importorskip("mediapipe")
+    mesh = getattr(getattr(mp, "solutions", None), "face_mesh", None)
+    if not hasattr(mesh, "FaceMesh"):
+        pytest.skip("No legacy Face Mesh API installed")
+    assert capture._face_model_path(mp, None) is None
+    with capture._face_detector(mp, None) as detect:
+        assert detect(np.zeros((128, 128, 3), dtype=np.uint8), 0.0) is None
+
+
+def test_eye_crop_jpeg_round_trip() -> None:
+    cv2 = pytest.importorskip("cv2")
+    frame = np.zeros((40, 60, 3), dtype=np.uint8)
+    frame[6:18, 5:25] = 255
+    uri = capture.encode_eye_crop_jpeg_base64(
+        frame,
+        capture.EyeBox(x=5, y=6, width=20, height=12),
+        cv2_module=cv2,
+        jpeg_quality=90,
+    )
+    prefix = "data:image/jpeg;base64,"
+    assert uri.startswith(prefix)
+    data = np.frombuffer(base64.b64decode(uri.removeprefix(prefix)), dtype=np.uint8)
+    decoded = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    np.testing.assert_array_equal(decoded, frame[6:18, 5:25])
 
 
 def test_capture_exposes_frame_interface() -> None:  # ISC-45

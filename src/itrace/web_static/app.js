@@ -1338,26 +1338,30 @@ function start() {
   const socket = new WebSocket(liveUrl());
   state.socket = socket;
   socket.onopen = () => {
+    if (state.socket !== socket) return;
     state.isConnecting = false;
     state.isLive = true;
     setStatus("live: waiting for frame", "warn");
     updateButtons();
   };
   socket.onmessage = (event) => {
+    if (state.socket !== socket) return;
     try {
       render(JSON.parse(event.data));
     } catch {
       setStatus("socket error: unreadable live payload", "bad");
     }
   };
-  socket.onclose = () => {
-    if (state.socket === socket) state.socket = null;
+  socket.onclose = (event) => {
+    if (state.socket !== socket) return;
+    state.socket = null;
     state.isConnecting = false;
     state.isLive = false;
-    setStatus("stopped", "warn");
+    setStatus(event.code === 1013 ? "Capture busy. Retry after cleanup." : "stopped", "warn");
     updateButtons();
   };
   socket.onerror = () => {
+    if (state.socket !== socket) return;
     setStatus("socket error: camera permission, hardware, or backend dependency", "bad");
     state.isConnecting = false;
     state.isLive = false;

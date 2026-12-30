@@ -1,10 +1,10 @@
 import asyncio
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..capture import LiveFrameSample, WebcamSource, native_stderr
+from ..capture import LiveFrameSample
 from ..study import StudySession, load_manifest
 from ..version import __version__
 from .capture_service import CaptureService
@@ -32,11 +32,6 @@ def create_study_app(
 
     manifest = load_manifest(manifest_path)
 
-    def factory(camera: int, limit: int | None) -> Iterable[LiveFrameSample]:
-        with native_stderr(backend_logs):
-            source = WebcamSource(camera_index=camera, timestamp_origin_s=0.0)
-            yield from source.live_frames(max_frames=limit)
-
     token = new_control_token()
 
     def build() -> StudyController:
@@ -49,7 +44,11 @@ def create_study_app(
             epoch = capture.status()["epoch"]
             session.capture_state(active, str(epoch), error or reason)
 
-        capture = CaptureService(frame_source_factory or factory, record, changed)
+        capture = (
+            CaptureService(frame_source_factory, record, changed)
+            if frame_source_factory is not None
+            else CaptureService._study_webcam(record, changed, backend_logs=backend_logs)
+        )
         return StudyController(manifest, session, capture, token, camera_index)
 
     controller = StudyWorkspace(build)

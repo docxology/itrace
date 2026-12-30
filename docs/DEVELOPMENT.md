@@ -79,6 +79,40 @@ run, and anonymously verified Zenodo files. Its
 [revision notes](releases/manuscript-2026-10-16.md) separate the manuscript
 archive from the v0.5.0 software release.
 
+## Headless capture checks
+
+The core tests use synthetic arrays and threading events to exercise native
+frame timing, missing faces, Stop during startup, cleanup and restart. These
+checks need no camera, model or optional capture packages.
+
+With the locked development extra, run `python -m pytest -v -rs tests/test_live_html.py`.
+The in-memory WebSocket tests hold detector initialization, camera opening
+and a successful synthetic read across disconnect. They check both diagnostic
+buffers, cleanup order, a busy retry and a fresh stream. The handler also
+accepts an injected source factory taking only the camera index and frame
+limit. These tests need the web stack and no capture dependencies.
+
+For detector checks, use Python 3.12 and the
+[webcam model setup](../README.md#webcam-model-setup). In a dedicated
+environment, install the locked extras, then run without syncing again.
+
+```bash
+uv sync --locked --python 3.12 --extra dev --extra capture
+uv run --frozen --no-sync --python 3.12 python -c 'import cv2; print(cv2.__version__)'
+uv run --frozen --no-sync --python 3.12 python -m pytest -v -rs \
+  tests/test_capture.py tests/test_capture_service.py
+```
+
+Record the imported OpenCV version and check that `test_eye_crop_jpeg_round_trip`
+passes. Both OpenCV distributions in the lock provide the `cv2` module.
+Check that `test_tasks_face_landmarker_headless` passes. It runs the configured
+model on three blank RGB frames, including two within one millisecond, and
+expects no face. It skips without `ITRACE_FACE_LANDMARKER_MODEL` or the capture
+dependencies. The legacy smoke test runs only where Face Mesh is available.
+The suite uses no camera, recordings or downloads. A passing smoke test checks
+the detector interface only. The regular development gate can run without
+either capture dependency or a model.
+
 ## Python 3.15 core profiling
 
 The local interpreter pin is Python 3.15 and the package metadata declares a
@@ -185,6 +219,14 @@ manuscript, historical ledgers, figures, and release evidence untouched.
 ## Live analysis and exports
 
 This section describes the separate stock `live-html` diagnostic workflow.
+
+A single worker constructs, advances and closes the source on demand. The
+WebSocket remains able to observe disconnects during native operations. Once
+the server observes a disconnect, a frame still in flight cannot enter the
+rolling or experiment buffer. Previously accepted samples remain exportable.
+The diagnostic clock stays relative to camera startup. A new connection
+receives close code 1013 while the previous owner is active or cleaning up.
+There is no fixed deadline for a native operation to return.
 
 The dashboard plots the effective threshold computed by the Python analysis,
 including zero. Export sends the last displayed detector method, requested

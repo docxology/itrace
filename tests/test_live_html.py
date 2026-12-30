@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
-from collections.abc import Iterable
+import threading
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import ExitStack, closing
 from pathlib import Path
 
 import numpy as np
@@ -12,10 +15,13 @@ import pytest
 
 pytest.importorskip("fastapi")
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.types import Message, Scope
 
-from itrace.capture import CaptureSample, EyeBox, LiveFrameSample
+from itrace.capture import CaptureSample, EyeBox, LiveFrameSample, WebcamSource
 from itrace.live import LiveState, create_app, live_message_from_frame
+from itrace.live.server import _install_live_socket
 from itrace.types import GazeSample, PupilSample, PupilUnit
 
 
@@ -50,8 +56,8 @@ def _live_frame(index: int, *, x: float = 0.0) -> LiveFrameSample:
     )
 
 
-def _no_face_frame(index: int) -> LiveFrameSample:
-    timestamp = index / 30.0
+def _no_face_frame(index: int, *, t: float | None = None) -> LiveFrameSample:
+    timestamp = index / 30.0 if t is None else t
     return LiveFrameSample(
         capture=CaptureSample(
             frame_index=index,
@@ -295,6 +301,257 @@ def test_live_app_serves_index_status_and_websocket_samples(tmp_path: Path) -> N
     synthetic_validation = client.get("/api/validation/synthetic?repetitions=1")
     assert synthetic_validation.status_code == 200
     assert synthetic_validation.json()["domain_count"] >= 4
+
+
+class _LiveSocket:
+    """Drive the actual ASGI route in memory and observe delivery of disconnect."""
+
+    def __init__(self, app: FastAPI, *, hold_send: bool = False) -> None:
+        scope: Scope = {
+            "type": "websocket",
+            "scheme": "ws",
+            "path": "/ws/live",
+            "query_string": b"camera=3&max_frames=1",
+            "headers": [(b"host", b"127.0.0.1")],
+        }
+        self.sent: list[Message] = []
+        self.sending = asyncio.Event()
+        self.disconnected = asyncio.Event()
+        self.incoming: asyncio.Queue[Message] = asyncio.Queue()
+        self.incoming.put_nowait({"type": "websocket.connect"})
+
+        async def receive() -> Message:
+            message = await self.incoming.get()
+            if message["type"] == "websocket.disconnect":
+                self.disconnected.set()
+            return message
+
+        async def send(message: Message) -> None:
+            self.sent.append(message)
+            if message["type"] == "websocket.send" and hold_send:
+                self.sending.set()
+                await asyncio.Event().wait()
+
+        self.task = asyncio.create_task(app(scope, receive, send))
+
+    async def disconnect(self) -> None:
+        self.incoming.put_nowait({"type": "websocket.disconnect", "code": 1000})
+        await asyncio.wait_for(self.disconnected.wait(), 2.0)
+
+    async def finish(self) -> None:
+        await asyncio.wait_for(self.task, 3.0)
+
+
+async def _assert_live_busy(app: FastAPI) -> None:
+    other = _LiveSocket(app)
+    await other.finish()
+    assert [m["type"] for m in other.sent] == ["websocket.accept", "websocket.close"]
+    assert other.sent[-1]["code"] == 1013
+
+
+def test_live_disconnect_queued_during_handshake_skips_factory() -> None:
+    calls: list[tuple[int, int | None]] = []
+
+    def factory(camera: int, limit: int | None) -> Iterable[LiveFrameSample]:
+        calls.append((camera, limit))
+        return _frame_source(camera, limit)
+
+    app = create_app(frame_source_factory=factory)
+
+    async def exercise() -> None:
+        connection = _LiveSocket(app)
+        await connection.disconnect()
+        await connection.finish()
+        assert [m["type"] for m in connection.sent] == ["websocket.accept"]
+        assert not calls
+        assert not app.state.live_state.snapshot()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("stage", ["detector", "camera", "read"])
+def test_live_disconnect_during_acquisition_discards_frame_and_owns_cleanup(stage: str) -> None:
+    entered, resume = threading.Event(), threading.Event()
+    checks: list[Callable[[], bool]] = []
+    actions: list[tuple[str, threading.Thread]] = []
+    timestamps: list[float] = []
+
+    def observe(action: str) -> None:
+        actions.append((action, threading.current_thread()))
+        if action == stage:
+            entered.set()
+            assert resume.wait(5.0)
+
+    class GatedSource(WebcamSource):
+        """Use the native iterator with synthetic frames and no JPEG or device dependencies."""
+
+        def __post_init__(self) -> None:
+            assert self.camera_index == 3
+            assert self.timestamp_origin_s is None
+            checks.append(self._stop_requested)
+
+        def _open_detector(self, resources: ExitStack):
+            resources.callback(observe, "close detector")
+            observe("detector")
+            return lambda frame, elapsed: None
+
+        def _open_camera(self, resources: ExitStack):
+            resources.callback(observe, "release camera")
+            observe("camera")
+
+            def read():
+                observe("read")
+                return True, np.zeros((2, 2, 3), dtype=np.uint8)
+
+            return read
+
+        def live_frames(self, max_frames: int | None = None) -> Iterator[LiveFrameSample]:
+            assert max_frames == 1
+            with closing(self._iter_webcam_frames(max_frames)) as frames:
+                for frame in frames:
+                    timestamps.append(frame.timestamp_s)
+                    yield _no_face_frame(frame.frame_index, t=frame.timestamp_s)
+
+    app = FastAPI()
+    state = LiveState()
+    state.start_experiment_session()
+    _install_live_socket(
+        app,
+        state,
+        camera_index=0,
+        backend_logs=True,
+        frame_source_factory=None,
+        source_type=GatedSource,
+    )
+
+    async def exercise() -> None:
+        first = _LiveSocket(app)
+        try:
+            assert await asyncio.to_thread(entered.wait, 2.0)
+            assert not checks[0]()
+            await first.disconnect()
+            assert checks[0]()  # The owner sees Stop before the blocked call returns.
+            await _assert_live_busy(app)
+            assert len(checks) == 1
+        finally:
+            resume.set()
+        await first.finish()
+        assert [m["type"] for m in first.sent] == ["websocket.accept"]
+        assert state.snapshot() == state.experiment_samples == []
+        assert len(timestamps) == int(stage == "read")
+        expected = ["detector", "close detector"]
+        if stage != "detector":
+            expected[1:1] = ["camera", "release camera"]
+        if stage == "read":
+            expected.insert(2, "read")
+        assert [action for action, _ in actions] == expected
+        owner = actions[0][1]
+        assert all(thread is owner for _, thread in actions)
+        assert owner is not threading.current_thread()
+        assert not owner.is_alive()
+
+        actions.clear()
+        restarted = _LiveSocket(app)
+        await restarted.finish()
+        assert [action for action, _ in actions] == [
+            "detector",
+            "camera",
+            "read",
+            "release camera",
+            "close detector",
+        ]
+        assert checks[0]()
+        assert len(checks) == 2
+        assert len(state.snapshot()) == len(state.experiment_samples) == 1
+        message = json.loads(restarted.sent[1]["text"])
+        assert message["type"] == "sample"
+        assert message["capture"]["timestamp_s"] == timestamps[-1]
+        assert state.snapshot()[0].timestamp_s == timestamps[-1]
+
+    asyncio.run(exercise())
+
+
+def test_live_handler_cancellation_closes_injected_iterator_and_source_before_restart() -> None:
+    closing_source, release = threading.Event(), threading.Event()
+    actions: list[tuple[str, threading.Thread]] = []
+
+    def observe(action: str) -> None:
+        actions.append((action, threading.current_thread()))
+
+    class Source:
+        def __iter__(self) -> Iterator[LiveFrameSample]:
+            try:
+                observe("read")
+                yield _live_frame(1)
+                observe("unexpected read")
+            finally:
+                observe("close iterator")
+
+        def close(self) -> None:
+            observe("close source")
+            closing_source.set()
+            assert release.wait(5.0)
+
+    def factory(camera: int, limit: int | None) -> Source:
+        assert (camera, limit) == (3, 1)
+        observe("factory")
+        return Source()
+
+    app = create_app(frame_source_factory=factory)
+
+    async def exercise() -> None:
+        connection = _LiveSocket(app, hold_send=True)
+        try:
+            await asyncio.wait_for(connection.sending.wait(), 2.0)
+            connection.task.cancel()
+            assert await asyncio.to_thread(closing_source.wait, 2.0)
+            await _assert_live_busy(app)
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await connection.finish()
+        assert [action for action, _ in actions] == [
+            "factory",
+            "read",
+            "close iterator",
+            "close source",
+        ]
+        owner = actions[0][1]
+        assert all(thread is owner for _, thread in actions)
+        assert owner is not threading.current_thread()
+        assert not owner.is_alive()
+        assert len(app.state.live_state.snapshot()) == 1
+
+    asyncio.run(exercise())
+
+
+def test_live_iterator_failure_closes_source_and_reports_error() -> None:
+    actions: list[tuple[str, threading.Thread]] = []
+
+    class BrokenSource:
+        def __iter__(self) -> Iterator[LiveFrameSample]:
+            actions.append(("iterator", threading.current_thread()))
+            raise ValueError("synthetic iterator failure")
+
+        def close(self) -> None:
+            actions.append(("close", threading.current_thread()))
+
+    app = create_app(frame_source_factory=lambda camera, limit: BrokenSource())
+
+    async def exercise() -> None:
+        connection = _LiveSocket(app)
+        await connection.finish()
+        assert json.loads(connection.sent[1]["text"]) == {
+            "type": "error",
+            "message": "synthetic iterator failure",
+        }
+        assert not app.state.live_state.snapshot()
+        owner = actions[0][1]
+        assert actions == [("iterator", owner), ("close", owner)]
+        assert owner is not threading.current_thread()
+        assert not owner.is_alive()
+
+    asyncio.run(exercise())
 
 
 def test_live_export_requires_configured_output_dir() -> None:

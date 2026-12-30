@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 
 import pytest
@@ -115,6 +116,100 @@ def test_blocked_read_keeps_status_responsive_and_timeout_retains_owner() -> Non
         finished(service, records)
     assert closed.is_set()
     assert len(records.rows) == 1
+
+
+@pytest.mark.parametrize("stage", ["detector", "camera"])
+@pytest.mark.parametrize("timeout", [False, True])
+def test_study_stop_during_startup_prevents_acquisition(stage: str, timeout: bool) -> None:
+    entered, resume = threading.Event(), threading.Event()
+    records = Records()
+    actions: list[tuple[str, int]] = []
+    checks: list[Callable[[], bool]] = []
+
+    def observe(action: str) -> None:
+        actions.append((action, threading.get_ident()))
+        if action == stage:
+            entered.set()
+            assert resume.wait(5.0)
+
+    class GatedSource(WebcamSource):
+        """An empty stream with observable resource lifetimes and no hardware imports."""
+
+        def __post_init__(self) -> None:
+            assert self.timestamp_origin_s == 0.0
+            checks.append(self._stop_requested)
+
+        def _open_detector(self, resources: ExitStack):
+            resources.callback(observe, "close detector")
+            observe("detector")
+            return lambda frame, elapsed: None
+
+        def _open_camera(self, resources: ExitStack):
+            resources.callback(observe, "release camera")
+            observe("camera")
+
+            def read() -> tuple[bool, None]:
+                observe("read")
+                return False, None
+
+            return read
+
+    service = CaptureService._study_webcam(
+        records.frame, records.state, backend_logs=True, source_type=GatedSource
+    )
+    epoch = service.start(0)
+    with ThreadPoolExecutor(max_workers=1) as callers:
+        try:
+            assert entered.wait(2.0)
+            stopping = callers.submit(service.stop, 0.0 if timeout else 5.0)
+            assert service._stop.wait(2.0)
+            if timeout:
+                with pytest.raises(CaptureStopTimeout):
+                    stopping.result(timeout=2.0)
+            assert service.status()["epoch"] == epoch
+            with pytest.raises(CaptureBusyError):
+                service.start(1)
+        finally:
+            resume.set()
+        if not timeout:
+            stopping.result(timeout=2.0)
+    finished(service, records)
+    status = service.status()
+    assert status["reason"] == ("failed" if timeout else "stopped")
+    assert not status["running"]
+    assert not status["active"]
+    if timeout:
+        assert "CaptureStopTimeout" in (status["error"] or "")
+    else:
+        assert status["error"] is None
+    assert status["frames_received"] == status["frames_recorded"] == 0
+    assert not records.rows
+    assert service.latest() is None
+    expected = ["detector", "close detector"]
+    if stage == "camera":
+        expected[1:1] = ["camera", "release camera"]
+    assert [action for action, _ in actions] == expected
+    assert len({thread for _, thread in actions}) == 1
+    assert actions[0][1] != threading.get_ident()
+
+    # The old check stays cancelled. A fresh epoch can open and read normally.
+    actions.clear()
+    records.terminal.clear()
+    assert service.start(1) != epoch
+    try:
+        assert records.terminal.wait(2.0)
+        assert checks[0]()
+        assert not checks[1]()
+    finally:
+        service.stop()
+    assert service.status()["reason"] == "completed"
+    assert [action for action, _ in actions] == [
+        "detector",
+        "camera",
+        "read",
+        "release camera",
+        "close detector",
+    ]
 
 
 def test_restart_has_distinct_epoch_and_detached_status() -> None:

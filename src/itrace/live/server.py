@@ -1,11 +1,16 @@
 """FastAPI server for the local HTML orchestrator."""
 
 import asyncio
+import logging
+import threading
 import webbrowser
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future
+from contextlib import ExitStack
 from importlib.util import find_spec
 from math import isfinite
 from pathlib import Path
+from queue import SimpleQueue
 from typing import TYPE_CHECKING
 
 from .. import validation
@@ -31,15 +36,85 @@ def _assets_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "web_static"
 
 
-def _real_frame_source(
-    camera_index: int,
-    max_frames: int | None,
-    *,
-    backend_logs: bool,
-) -> Iterable[LiveFrameSample]:
-    with native_stderr(backend_logs):
-        source = WebcamSource(camera_index=camera_index)
-        yield from source.live_frames(max_frames=max_frames)
+class _LiveStream:
+    """One owner per diagnostic connection, with no read ahead of the browser."""
+
+    def __init__(
+        self,
+        camera: int,
+        limit: int | None,
+        factory: FrameSourceFactory | None,
+        backend_logs: bool,
+        source_type: type[WebcamSource],
+    ) -> None:
+        self.stopped = threading.Event()
+        self._requests: SimpleQueue[Future[LiveFrameSample | None] | None] = SimpleQueue()
+        self.thread = threading.Thread(
+            target=self._run,
+            args=(camera, limit, factory, backend_logs, source_type),
+            name="itrace-live",
+            daemon=True,
+        )
+
+    def stop(self) -> None:
+        if not self.stopped.is_set():
+            self.stopped.set()
+            self._requests.put(None)  # Wake an owner waiting for the next request.
+
+    async def read(self) -> LiveFrameSample | None:
+        reply: Future[LiveFrameSample | None] = Future()
+        self._requests.put(reply)
+        return await asyncio.wrap_future(reply)
+
+    def _run(
+        self,
+        camera: int,
+        limit: int | None,
+        factory: FrameSourceFactory | None,
+        backend_logs: bool,
+        source_type: type[WebcamSource],
+    ) -> None:
+        reply = self._requests.get()
+        if reply is None or not reply.set_running_or_notify_cancel():
+            return
+        try:
+            with ExitStack() as cleanup:
+                if self.stopped.is_set():
+                    reply.set_result(None)
+                    return
+                source: Iterable[LiveFrameSample]
+                if factory is None:
+                    cleanup.enter_context(native_stderr(backend_logs))
+                    webcam = source_type(camera_index=camera, _stop_requested=self.stopped.is_set)
+                    source = webcam.live_frames(max_frames=limit)
+                else:
+                    source = factory(camera, limit)
+                if callable(close := getattr(source, "close", None)):
+                    cleanup.callback(close)
+                # A custom factory can itself block until after disconnect.
+                frames = iter(()) if self.stopped.is_set() else iter(source)
+                if frames is not source and callable(close := getattr(frames, "close", None)):
+                    cleanup.callback(close)
+                while not self.stopped.is_set():
+                    frame = next(frames, None)
+                    if frame is None or self.stopped.is_set():
+                        break
+                    reply.set_result(frame)
+                    reply = self._requests.get()
+                    if reply is None or not reply.set_running_or_notify_cancel():
+                        return
+            reply.set_result(None)
+        except BaseException as exc:
+            # A foreign source may raise outside Exception. Never leave a
+            # reader waiting or pass StopIteration through an asyncio Future.
+            if reply is not None and not reply.done():
+                if not isinstance(exc, Exception) or isinstance(exc, StopIteration):
+                    exc = RuntimeError("Live capture failed.")
+                reply.set_exception(exc)
+            else:
+                logging.getLogger(__name__).error(
+                    "Live capture cleanup failed: %s", type(exc).__name__
+                )
 
 
 def create_app(
@@ -53,7 +128,7 @@ def create_app(
 ) -> "FastAPI":
     """Create the local FastAPI app for the HTML orchestrator."""
     try:
-        from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+        from fastapi import FastAPI, HTTPException
         from fastapi.responses import FileResponse, Response
         from fastapi.staticfiles import StaticFiles
     except ModuleNotFoundError as exc:
@@ -406,6 +481,30 @@ def create_app(
         state.reset_experiment()
         return {"ok": True, "experiment": state.experiment_status()}
 
+    _install_live_socket(
+        app,
+        state,
+        camera_index=camera_index,
+        backend_logs=backend_logs,
+        frame_source_factory=frame_source_factory,
+    )
+    return app
+
+
+def _install_live_socket(
+    app: "FastAPI",
+    state: LiveState,
+    *,
+    camera_index: int,
+    backend_logs: bool,
+    frame_source_factory: FrameSourceFactory | None,
+    source_type: type[WebcamSource] = WebcamSource,
+) -> None:
+    from fastapi import WebSocket, WebSocketDisconnect
+
+    owner: threading.Thread | None = None
+    owner_lock = threading.Lock()
+
     @app.websocket("/ws/live")
     async def live_socket(
         websocket: WebSocket,
@@ -416,16 +515,46 @@ def create_app(
         window_s: float = 10.0,
         max_frames: int | None = None,
     ) -> None:
+        nonlocal owner
         if not websocket_allowed(websocket):
             await websocket.close(code=1008)
             return
         await websocket.accept()
-        selected_camera = camera_index if camera is None else camera
-        factory = frame_source_factory or (
-            lambda cam, limit: _real_frame_source(cam, limit, backend_logs=backend_logs)
+        stream = _LiveStream(
+            camera_index if camera is None else camera,
+            max_frames,
+            frame_source_factory,
+            backend_logs,
+            source_type,
         )
+        # An ASGI task can be cancelled before its native call returns. Only
+        # the thread's exit proves that its camera and detector are closed.
+        with owner_lock:
+            busy = owner is not None and owner.is_alive()
+            if not busy:
+                stream.thread.start()
+                owner = stream.thread
+        if busy:
+            await websocket.close(code=1013, reason="Live capture is busy. Retry after cleanup.")
+            return
+
+        async def watch_disconnect() -> None:
+            try:
+                while (await websocket.receive())["type"] != "websocket.disconnect":
+                    pass
+            finally:
+                stream.stop()
+
+        watcher = asyncio.create_task(watch_disconnect())
         try:
-            for frame in factory(selected_camera, max_frames):
+            # Give a disconnect queued during the handshake priority over startup.
+            await asyncio.sleep(0)
+            while not stream.stopped.is_set():
+                frame = await stream.read()
+                # Only the event loop commits samples. No await separates this
+                # check from either the rolling or experiment buffer update.
+                if frame is None or stream.stopped.is_set():
+                    break
                 state.append(frame.capture)
                 await websocket.send_json(
                     live_message_from_frame(
@@ -437,13 +566,17 @@ def create_app(
                         rolling_window_s=window_s,
                     )
                 )
-                await asyncio.sleep(0)
         except WebSocketDisconnect:
             return
-        except Exception as exc:  # pragma: no cover - live hardware path
-            await websocket.send_json({"type": "error", "message": str(exc)})
-
-    return app
+        except Exception as exc:
+            if not stream.stopped.is_set():
+                stream.stop()
+                await websocket.send_json({"type": "error", "message": str(exc)})
+        finally:
+            stream.stop()
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
+            await asyncio.to_thread(stream.thread.join)
 
 
 def serve_live_html(
