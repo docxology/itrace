@@ -176,15 +176,20 @@ def test_bibliography_metadata_is_publication_ready() -> None:
 
 
 def test_manuscript_figure_links_exist() -> None:
-    missing: list[str] = []
-    for path in _source_markdown():
-        text = path.read_text()
-        for link in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text):
-            if link.startswith("../output/figures/"):
-                target = (MANUSCRIPT / link).resolve()
-                if not target.exists():
-                    missing.append(f"{path.name}: {link}")
-    assert missing == []
+    def targets(path: Path) -> list[Path]:
+        links = re.findall(r"!\[.*?\]\(([^)\n]+)\)", path.read_text(), re.DOTALL)
+        images = [(path.parent / link).resolve(strict=True) for link in links]
+        for image in images:
+            assert image.is_file()
+            assert image.is_relative_to(ROOT / "output/figures")
+        return images
+
+    figures = []
+    for source in _source_markdown():
+        expected = targets(source)
+        assert targets(MANUSCRIPT / "resolved" / source.name) == expected
+        figures.extend(expected)
+    assert ROOT / "output/figures/noise_power.png" in figures
 
 
 def test_manuscript_figures_are_referenced_in_prose() -> None:

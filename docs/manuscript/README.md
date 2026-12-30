@@ -7,6 +7,21 @@ standalone preamble is stored in `assets/` with the paper inputs.
 The [retained standalone build](../releases/retained-render/README.md)
 sits with the release documentation.
 
+## Standard reader
+
+Edit numbered and supplemental sections here. Preserve their numeric tokens.
+The [standard rendering guide](../guides/manuscript-rendering.md) explains how
+to regenerate the tracked public pages in `resolved/` and check links and
+digests. The external audit reads these files exactly as listed in
+`config.yaml`. Never edit generated pages by hand.
+
+```bash
+python scripts/standard_manuscript.py --root . --write-resolved
+python scripts/standard_manuscript.py --root . --validate-only
+```
+
+## Standalone publication renderer
+
 The corrected 30-page manuscript from source commit `310be17` is published at
 [DOI 10.5281/zenodo.23419306](https://doi.org/10.5281/zenodo.23419306)
 ([PDF](https://zenodo.org/records/23419306/files/itrace-manuscript-2026-10-16.pdf?download=1)).

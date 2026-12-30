@@ -15,7 +15,8 @@ For a minimal offline review checkout, materialize the source, manuscript and
 figure inputs below. A blobless sparse clone can select
 the root package configuration, `docs/`, `scripts/`, `src/`, `tests/`, and the
 listed files under `output/figures/`. Exclude `data/`, capture outputs,
-`docs/empirical_*.json`, and `docs/releases/retained-render/`. Review preparation
+`docs/empirical_*.json`, `docs/manuscript/resolved/` and
+`docs/releases/retained-render/`. Review preparation
 reads the software metrics in `docs/verification_metrics.json`, the synthetic
 noise ledger, and these synthetic figures.
 
@@ -53,7 +54,10 @@ slot.
 )
 ```
 
-The hydration script prepares the synthetic inputs from within iTrace. Stage 03
+The hydration script reads the authored templates and writes individual
+sections and a matching config in `output/manuscript/`. Use a fresh output
+tree for each Template mode. Keep the [standard reader](guides/manuscript-rendering.md)
+in a separate output directory. Stage 03
 uses those prepared inputs to build `output/pdf/itrace_combined.pdf` and
 `output/web/index.html` in the project checkout. Stage 04 writes the validation
 and rendered provenance receipts under `output/reports/`. Check that the intended

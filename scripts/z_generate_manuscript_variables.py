@@ -11,16 +11,17 @@ from inspect import signature
 from pathlib import Path
 from statistics import NormalDist
 
+import yaml
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from itrace.manuscript import (
     PILOT_TOKENS,
     SESSION_TOKENS,
+    _configured_sources,
     audit_crossrefs,
     load_metric_tokens,
     load_noise_tokens,
-    source_files,
     substitute_tokens,
 )
 from itrace.published_reader import (
@@ -66,27 +67,31 @@ def draw_notice(path: Path) -> None:
     figure.savefig(path, dpi=128)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--published-reader",
         action="store_true",
         help="Use only the checksum-pinned reader values and figures from the public edition",
     )
-    args = parser.parse_args()
-    manuscript = ROOT / "docs" / "manuscript"
+    args = parser.parse_args(argv)
+    manuscript = root / "docs" / "manuscript"
     if audit_crossrefs(manuscript):
         return 1
 
-    published = load_published_reader(ROOT, manuscript) if args.published_reader else {}
+    config = yaml.safe_load((manuscript / "config.yaml").read_text(encoding="utf-8"))
+    sources = _configured_sources(manuscript, config["files"])
+    published = load_published_reader(root, manuscript) if args.published_reader else {}
 
-    runtime = ROOT / "output"
+    runtime = root / "output"
     hydrated = runtime / "manuscript"
+    if (hydrated / "_combined_manuscript.md").exists():
+        raise ValueError("Use a separate directory for the standard reader before Template review")
     figures = runtime / "figures"
     data = runtime / "data"
     hydrated.mkdir(parents=True, exist_ok=True)
     data.mkdir(parents=True, exist_ok=True)
-    values = load_metric_tokens(ROOT / "docs" / "verification_metrics.json")
+    values = load_metric_tokens(root / "docs" / "verification_metrics.json")
     values.update(load_noise_tokens(figures / "noise_metrics.json"))
     if args.published_reader:
         values.update(published)
@@ -130,14 +135,23 @@ def main() -> int:
         registry[label] = {"filename": filename, "caption": caption, "alt_text": caption}
         return f"![{caption}](../figures/{filename}){{#{label}{attributes}}}"
 
-    for path in source_files(manuscript):
+    for path in sources:
         text = substitute_tokens(path.read_text(encoding="utf-8"), values)
-        text = FIGURE_RE.sub(project_figure, text)
+        text, count = FIGURE_RE.subn(project_figure, text)
+        if count != text.count("!["):
+            raise ValueError(f"{path.name}: unsupported manuscript image syntax")
         if path.name == "03ez_empirical_pilot.md" and not args.published_reader:
             heading, newline, body = text.partition("\n")
             text = heading + newline + "\n" + REVIEW_NOTE + body.lstrip("\n")
         (hydrated / path.name).write_text(text, encoding="utf-8")
-    for filename in ("config.yaml", "preamble.md", "references.bib"):
+    # Stage 03 refreshes unmarked configs from the source. This marker keeps
+    # the local file list beside the actual prepared pages in both modes.
+    config["files"] = [path.name for path in sources]
+    (hydrated / "config.yaml").write_text(
+        "# Project-resolved config\n" + yaml.safe_dump(config, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    for filename in ("preamble.md", "references.bib"):
         shutil.copyfile(manuscript / filename, hydrated / filename)
     write_json(figures / "figure_registry.json", registry)
     return 0

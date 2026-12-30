@@ -24,7 +24,7 @@ to those units; an arbitrary block length is not a universal correction.
 The controlled illustration in [@fig:resampling-design] makes the effect of
 changing that resampling unit visible without assuming it validates coverage.
 
-![Resampling sensitivity for one seeded stationary Gaussian AR(1) record in arbitrary units. Panel A shows the ordered observations; panel B displays exact percentile interval endpoints for the mean under IID resampling (L=1) and several moving-block lengths; panel C compares resampled standard errors with the finite-record analytic AR(1) mean standard error. All quantities come from the accompanying JSON, with the seed and design recorded. This example illustrates sensitivity to the resampling unit; it is not eye data, a coverage experiment, or a recommendation for a particular block length.](../../figures/resampling_sensitivity.png){#fig:resampling-design width=100%}
+![Resampling sensitivity for one seeded stationary Gaussian AR(1) record in arbitrary units. Panel A shows the ordered observations; panel B displays exact percentile interval endpoints for the mean under IID resampling (L=1) and several moving-block lengths; panel C compares resampled standard errors with the finite-record analytic AR(1) mean standard error. All quantities come from the accompanying JSON, with the seed and design recorded. This example illustrates sensitivity to the resampling unit; it is not eye data, a coverage experiment, or a recommendation for a particular block length.](../../../output/figures/resampling_sensitivity.png){#fig:resampling-design width=100%}
 
 For this illustration, innovations have variance one and the initial observation
 has stationary variance. With $n$ observations and lag correlation $\rho$, the
