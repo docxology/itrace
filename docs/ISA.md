@@ -29,6 +29,16 @@ and refuses a second stream until the previous owner exits. The
 [headless checks](DEVELOPMENT.md#headless-capture-checks) cover this interface
 separately from the historical verification below.
 
+## Public manuscript verification (current development)
+
+The [standard reader](guides/manuscript-rendering.md) must reproduce every
+listed page byte for byte from its authored template and the public evidence.
+The external audit reads those pages directly. Each figure must resolve from
+its page and from both combined reader formats, with the bytes recorded in
+the figure manifest. The synthetic Template review must still prepare without
+the resolved pages, retained reader or four historical panels. These checks
+preserve the scope and numerical claims of the recorded evidence.
+
 ## Private visual-study interface (current development)
 
 The [private-study protocol](PRIVATE_STUDY.md) documents a separate local

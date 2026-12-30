@@ -1,21 +1,19 @@
 # Results: single-pilot empirical diagnostics {#sec:empirical-pilot}
 
-> This review omits participant-derived values and figures. The [published manuscript](https://doi.org/10.5281/zenodo.23419306) provides the archived study context.
-
 The live empirical workflow is included here as an **N=1, order-of-magnitude
 case study**, not as a participant study or device validation claim. One local
 webcam session records fixed-gaze, reading, and center/four-corner target trials;
 the backend stores derived capture records, a protocol manifest, a target
 schedule, and an experiment report; and the manuscript renderer reads only the
 small summary JSON produced from that report. The current pilot source reports
-**withheld in this review**. From that derived bundle, the renderer hydrates
+**3 completed trials, 2690 derived samples**. From that derived bundle, the renderer hydrates
 the session metrics as follows: finite-gaze fraction
-**withheld in this review**, sampling rate
-**withheld in this review**, sampling-interval coefficient of variation
-**withheld in this review**, maximum drift
-**withheld in this review**, held-out target RMS
-**withheld in this review**, and target acquisition latency
-**withheld in this review**. The values are stored in
+**100.0%**, sampling rate
+**29.7 Hz**, sampling-interval coefficient of variation
+**0.161**, maximum drift
+**0.054 deg/s**, held-out target RMS
+**6.79 deg**, and target acquisition latency
+**0.72 s median**. The values are stored in
 `docs/empirical_pilot_metrics.json`; when the pilot export is absent, the same
 render path leaves each field explicitly unavailable rather than filling a
 guessed value.
@@ -25,7 +23,7 @@ local derived session exports are not bundled in this checkout, so regenerating
 figures from those ledgers reproduces the recorded summary rather than a new
 empirical acquisition or reanalysis of the original records.
 
-![Historical participant-derived figure withheld from this synthetic-only review.](../../figures/empirical_pilot_summary-withheld.png){#fig:empirical-pilot width=100%}
+![N=1 empirical session summary generated from the derived experiment report. The cards report finite-gaze fraction, sampling rate, sampling regularity, drift, held-out target residuals, and target acquisition latency as order-of-magnitude session diagnostics when a local pilot export exists; pending fields remain visible before recording. The figure demonstrates the package workflow and current-session quality ledger, not reference-device validation.](../../../output/figures/empirical_pilot_summary.png){#fig:empirical-pilot width=100%}
 
 For adding more data, the release path now uses
 `docs/empirical_sessions_manifest.json` as an intake ledger. Each available
@@ -43,21 +41,21 @@ The generated `docs/empirical_sessions_summary.json` and
 [@fig:empirical-sessions-summary] therefore treat participant/device counts as
 scope metadata while using five available sessions, five replicate IDs, and the
 two collected lighting conditions as the diagnostic readiness criteria. The
-current ledger reports **withheld in this review** and is
-**withheld in this review**. Under those checked-in diagnostic criteria,
+current ledger reports **5 available sessions, 5 replicate IDs, 2 conditions, 0 reference-backed rows** and is
+**ready for diagnostic v1**. Under those checked-in diagnostic criteria,
 the minimum additional collection needed for v1 is
-**withheld in this review** additional session exports, with
-**withheld in this review** additional current-v1
+**0** additional session exports, with
+**0** additional current-v1
 condition(s) required.
 
 The stronger 12-session, three-condition, reference-backed validation plan is
 preserved as future scope rather than counted as a current v1 blocker:
-**withheld in this review**. Prompt-only replicates improve
+**7 future session exports, 1 future condition (missing: indoor_office_backlit), and validated reference evidence still required**. Prompt-only replicates improve
 within-participant/device operating-scale coverage, but device validation still
 requires reference-device, public-dataset, or manual-annotation evidence backed
 by a valid artifact.
 
-![Historical participant-derived figure withheld from this synthetic-only review.](../../figures/empirical_sessions_summary-withheld.png){#fig:empirical-sessions-summary width=100%}
+![Empirical-session intake summary generated from `docs/empirical_sessions_manifest.json`. The figure reports available sessions, distinct replicates, conditions, reference-evidence count, participant/device scope, held-out residual scale, finite-gaze fraction, total derived samples, and current diagnostic-v1 status. The five-session prompt-only ledger is sufficient for diagnostic v1 readiness while population, cross-device, and device-accuracy claims remain future reference-backed validation scope.](../../../output/figures/empirical_sessions_summary.png){#fig:empirical-sessions-summary width=100%}
 
 The pilot adds a different kind of evidence from the synthetic results. Synthetic
 truth recovery and the 3-D closed loop test the estimator under known gaze,
@@ -82,14 +80,14 @@ share one evidence boundary:
 
 | Pilot diagnostic | Hydrated value | Context | Range interpretation |
 |---|---:|---|---|
-| Finite gaze | withheld in this review | clean-session finite-sample examples; dropout domains | Supports the clean synthetic demos as plausible for a cooperative local run, while preserving low-light/dropout stress cases. |
-| Sampling rate | withheld in this review | live-style sampling cadence and timestamp grid | Contextualizes webcam-rate synthetic/session examples near a consumer-camera cadence rather than the higher-rate ideal traces used for algorithmic recovery. |
-| Sampling CV | withheld in this review | timestamp jitter in synthetic sessions | Gives an order-of-magnitude jitter target for live-style stress tests, separate from deterministic oracle traces. |
-| Maximum drift | withheld in this review | head-drift and fixation-stability domains | Supports a low-drift baseline example; larger drift domains remain stress tests, not observed claims from this pilot. |
-| Held-out target RMS | withheld in this review | prompted-target residual / calibration-bias scale | Contextualizes screen-prompt and calibration residual scale; it is not iid landmark noise, closed-loop residual, or gaze accuracy against a reference device. |
-| Target acquisition latency | withheld in this review | target-schedule and UI/capture timing | Contextualizes task-response timing for the live protocol; it is not physiological saccade latency. |
+| Finite gaze | 100.0% | clean-session finite-sample examples; dropout domains | Supports the clean synthetic demos as plausible for a cooperative local run, while preserving low-light/dropout stress cases. |
+| Sampling rate | 29.7 Hz | live-style sampling cadence and timestamp grid | Contextualizes webcam-rate synthetic/session examples near a consumer-camera cadence rather than the higher-rate ideal traces used for algorithmic recovery. |
+| Sampling CV | 0.161 | timestamp jitter in synthetic sessions | Gives an order-of-magnitude jitter target for live-style stress tests, separate from deterministic oracle traces. |
+| Maximum drift | 0.054 deg/s | head-drift and fixation-stability domains | Supports a low-drift baseline example; larger drift domains remain stress tests, not observed claims from this pilot. |
+| Held-out target RMS | 6.79 deg | prompted-target residual / calibration-bias scale | Contextualizes screen-prompt and calibration residual scale; it is not iid landmark noise, closed-loop residual, or gaze accuracy against a reference device. |
+| Target acquisition latency | 0.72 s median | target-schedule and UI/capture timing | Contextualizes task-response timing for the live protocol; it is not physiological saccade latency. |
 
-![Historical participant-derived figure withheld from this synthetic-only review.](../../figures/synthetic_empirical_range_bridge-withheld.png){#fig:synthetic-empirical-range-bridge width=100%}
+![Synthetic-to-empirical range bridge generated from `output/figures/synthetic_empirical_range_bridge.json`. The rows place N=1 empirical session values beside synthetic-domain summaries, idealized landmark-noise sweep values, or descriptive statistical diagnostics, and each row is labelled as observed local scale, stress-domain only, or not directly comparable. The figure uses the pilot to contextualize synthetic defaults and stress ranges; it does not validate device accuracy, device performance, or webcam generality.](../../../output/figures/synthetic_empirical_range_bridge.png){#fig:synthetic-empirical-range-bridge width=100%}
 
 This comparison is intentionally asymmetric. The synthetic closed loop reports a
 near-ideal residual because both truth and measurements are generated inside a

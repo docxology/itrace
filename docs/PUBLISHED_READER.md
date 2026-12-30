@@ -47,6 +47,12 @@ uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/it
 uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/itrace
 ```
 
+Use a fresh output tree for this mode. The generator reads the authored
+sections directly. It writes individual pages and a project-resolved config
+with local filenames in `output/manuscript/`. The
+[standard reader](guides/manuscript-rendering.md) has a separate regeneration
+command for the tracked `docs/manuscript/resolved/` pages.
+
 The explicit hydration command checks the release artifacts and recovers only
 the twelve permitted manuscript values. Two additional fields required by the
 native report helper have no canonical callout and are omitted. The software

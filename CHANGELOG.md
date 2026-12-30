@@ -15,6 +15,9 @@ All notable changes to `itrace` are documented here. The format follows
   acquisition. Reject network share paths and model URIs before file access.
 - Observe diagnostic `live-html` disconnects during webcam startup. Discard
   late frames and block a new stream until the previous owner exits.
+- Regenerate the standard manuscript from the authored sections and pinned
+  public evidence. Check the tracked pages, figure links and rendered bytes
+  offline. Keep the synthetic review's withheld values and panels separate.
 
 ## [0.5.0] - 2026-12-26
 

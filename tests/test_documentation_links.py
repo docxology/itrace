@@ -8,14 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
-SKIP_PARTS = ("node_modules", ".venv", "output/", "target/", "manuscript/resolved/")
+SKIP_PARTS = ("node_modules", ".venv", "output/", "target/")
 
 
 def _documentation_files() -> list[Path]:
     files = [ROOT / "README.md", ROOT / "STANDALONE.md", ROOT / "CHANGELOG.md"]
-    files += sorted(
-        p for p in (ROOT / "docs").rglob("*.md") if "manuscript/resolved/" not in p.as_posix()
-    )
+    files += sorted((ROOT / "docs").rglob("*.md"))
     return [p for p in files if p.is_file()]
 
 
@@ -28,7 +26,8 @@ def test_relative_markdown_links_resolve() -> None:
             if not target or target.startswith(SKIP_PREFIXES):
                 continue
             target = target.split("#", 1)[0]
-            if not target or any(part in target for part in SKIP_PARTS):
+            paper_figure = doc.is_relative_to(ROOT / "docs/manuscript") and match[0].startswith("!")
+            if not target or (not paper_figure and any(part in target for part in SKIP_PARTS)):
                 continue
             resolved = (doc.parent / target).resolve()
             if not resolved.exists():

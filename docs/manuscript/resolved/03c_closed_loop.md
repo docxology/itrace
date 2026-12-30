@@ -20,10 +20,10 @@ lower or upper bound on real-device error ([@sec:limitations]). The recovered pu
 pupil/iris ratio is a monotone function of pupil radius), confirming the deblink/pipeline preserve
 the signal in this example, not pupil-size accuracy or agreement in millimetres.
 
-![Closed-loop recovery on the default synthetic scene. Panel A shows projected binocular landmark geometry and iris-centre paths. Panel B overlays true and recovered yaw/pitch with scripted and detected saccade intervals. Panel C overlays normalised pupil dynamics and the blink interval. The independently formulated generator and estimator are checked on this scene; the residual is conditional on shared idealisations and is not a bound on measured webcam error.](../../figures/closed_loop_summary.png){#fig:loop width=100%}
+![Closed-loop recovery on the default synthetic scene. Panel A shows projected binocular landmark geometry and iris-centre paths. Panel B overlays true and recovered yaw/pitch with scripted and detected saccade intervals. Panel C overlays normalised pupil dynamics and the blink interval. The independently formulated generator and estimator are checked on this scene; the residual is conditional on shared idealisations and is not a bound on measured webcam error.](../../../output/figures/closed_loop_summary.png){#fig:loop width=100%}
 
 The synthetic generator supplies all three target signals jointly — gaze
 direction, saccade intervals, and pupil diameter — animated as floating 3-D
 eyeball orbs ([@fig:orbs]).
 
-![Synthetic truth and recovered signals rendered together. The 3-D panel shows the true eyeball orientation, gaze rays, iris, and pupil state at one representative frame; the trace panels repeat the recovered yaw, pitch, and pupil signals with true values, saccades, and the blink interval visible for audit. This panel is a visual audit of the synthetic scene and recovery path, not evidence from a recorded participant.](../../figures/eye_orbs_still.png){#fig:orbs width=100%}
+![Synthetic truth and recovered signals rendered together. The 3-D panel shows the true eyeball orientation, gaze rays, iris, and pupil state at one representative frame; the trace panels repeat the recovered yaw, pitch, and pupil signals with true values, saccades, and the blink interval visible for audit. This panel is a visual audit of the synthetic scene and recovery path, not evidence from a recorded participant.](../../../output/figures/eye_orbs_still.png){#fig:orbs width=100%}

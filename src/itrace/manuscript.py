@@ -15,11 +15,14 @@ The citation-key regex intentionally mirrors tests/test_manuscript_integrity.py.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
+from urllib.parse import quote, unquote
 
 RENDER_SKIP = {"README.md", "preamble.md", "AGENTS.md", "MANUSCRIPT_STATUS.md"}
 
@@ -38,6 +41,17 @@ def source_files(manuscript_dir: Path) -> list[Path]:
         for p in manuscript_dir.glob("*.md")
         if not p.name.startswith("_") and p.name not in RENDER_SKIP
     )
+
+
+def _configured_sources(manuscript: Path, files: object) -> list[Path]:
+    """Pair the standard's public pages with the authored Template inputs."""
+    sources = source_files(manuscript)
+    if not sources or files != [f"resolved/{source.name}" for source in sources]:
+        raise ValueError("config.yaml must list each resolved section once in source order")
+    for source in sources:
+        if source.is_symlink() or not source.is_file() or not source.stat().st_size:
+            raise ValueError(f"Invalid manuscript source: {source.name}")
+    return sources
 
 
 def audit_crossrefs(manuscript_dir: Path) -> int:
@@ -193,6 +207,94 @@ def load_noise_tokens(path: Path) -> dict[str, str]:
             "NOISE_PUPIL_PX",
         ),
     )
+
+
+# Captions can contain citations such as [@sec:noisemodel]. Preserve the
+# caption and Pandoc attributes when moving a section between directories.
+_IMAGE = re.compile(r"!\[(.*?)\]\(([^)\n]+)\)(\{[^}]*\})?", re.DOTALL)
+_PLACEHOLDER = re.compile(r"\{\{[^{}]+\}\}|<<[A-Z][A-Z0-9_]+>>")
+
+
+def _move_images(
+    text: str, *, root: Path, source: Path, destination: Path
+) -> tuple[str, set[Path]]:
+    """Rebase local figure links and return the assets consumed by this section."""
+    figures = root / "output" / "figures"
+    assets: set[Path] = set()
+
+    def relocate(match: re.Match[str]) -> str:
+        link = Path(unquote(match[2]))
+        asset = Path(os.path.abspath(source.parent / link))
+        if (
+            link.is_absolute()
+            or not asset.is_relative_to(figures)
+            or asset.resolve() != asset
+            or not asset.is_file()
+        ):
+            raise ValueError(f"{source.name}: missing or invalid figure {link}")
+        assets.add(asset)
+        url = quote(Path(os.path.relpath(asset, destination)).as_posix())
+        return f"![{match[1]}]({url}){match[3] or ''}"
+
+    moved, count = _IMAGE.subn(relocate, text)
+    if count != text.count("!["):
+        raise ValueError(f"{source.name}: unsupported manuscript image syntax")
+    return moved, assets
+
+
+def _public_sections(
+    root: Path, sources: list[Path], published: dict[str, str], cover: str
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Build the public pages in memory and bind the authored and scientific inputs."""
+    base = root / "docs" / "manuscript"
+    inputs: dict[str, str] = {}
+
+    def bind(path: Path) -> str:
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f"Missing or invalid reader input: {path}")
+        digest = sha256(path.read_bytes()).hexdigest()
+        inputs[path.relative_to(root).as_posix()] = digest
+        return digest
+
+    metrics = root / "docs" / "verification_metrics.json"
+    surface = root / "docs" / "development_surface.json"
+    bind(surface)
+    historical = json.loads(surface.read_text(encoding="utf-8"))
+    if bind(metrics) != historical["historical_verification_metrics_sha256"]:
+        raise ValueError("Historical verification_metrics.json checksum mismatch")
+    manifest = root / "docs" / "figure_manifest.json"
+    bind(manifest)
+    records = json.loads(manifest.read_text(encoding="utf-8"))["figures"]
+    pins = {entry["path"]: entry for entry in records}
+    if len(pins) != len(records):
+        raise ValueError("Duplicate artifact in figure_manifest.json")
+
+    def verify_asset(path: Path, kind: str = "image") -> None:
+        if not path.is_relative_to(root / "output" / "figures"):
+            raise ValueError(f"Invalid figure path: {path}")
+        record = pins.get(path.relative_to(root).as_posix())
+        if not record or record["artifact_kind"] != kind:
+            raise ValueError(f"Expected a registered {kind} artifact: {path.name}")
+        if bind(path) != record["sha256"]:
+            raise ValueError(f"Figure manifest checksum mismatch: {path.name}")
+
+    noise = root / "output" / "figures" / "noise_metrics.json"
+    verify_asset(noise, "data")
+    verify_asset(root / cover)
+    values = load_metric_tokens(metrics)
+    values.update(load_noise_tokens(noise))
+    values.update(published)
+    sections: dict[str, str] = {}
+    for source in sources:
+        bind(source)
+        text = substitute_tokens(source.read_text(encoding="utf-8"), values)
+        text, assets = _move_images(text, root=root, source=source, destination=base / "resolved")
+        for asset in sorted(assets):
+            verify_asset(asset)
+        if not text.strip() or _PLACEHOLDER.search(text) or "withheld in this review" in text:
+            raise ValueError(f"{source.name}: incomplete public section")
+        sections[f"resolved/{source.name}"] = text
+    return sections, inputs
 
 
 def validate_rendered_text(text: str) -> None:

@@ -56,7 +56,7 @@ validation evidence. The same refresh writes
 an audited statistical payload rather than an untracked matplotlib-only
 calculation.
 
-![Statistical diagnostics over a deterministic synthetic session. Panel A ranks amplitude families by delta AIC with AIC weights, AICc/KS annotations, and event-shape summaries. Panel B shows QQ and fitted-CDF residuals, an IID DKW reference width, and an exploratory refit-bootstrap KS probability that is not adjusted for family selection. Panel C displays actual percentile endpoints for the main-sequence exponent and the successful resample count. Panel D shows fixation-centroid spread. Panel E displays empirical transition proportions with row counts; blank rows contain no observed outgoing transitions. These are conditional sample diagnostics, not real-eye accuracy, population inference, or model acceptance.](../../figures/statistical_diagnostics.png){#fig:statistical-diagnostics width=100%}
+![Statistical diagnostics over a deterministic synthetic session. Panel A ranks amplitude families by delta AIC with AIC weights, AICc/KS annotations, and event-shape summaries. Panel B shows QQ and fitted-CDF residuals, an IID DKW reference width, and an exploratory refit-bootstrap KS probability that is not adjusted for family selection. Panel C displays actual percentile endpoints for the main-sequence exponent and the successful resample count. Panel D shows fixation-centroid spread. Panel E displays empirical transition proportions with row counts; blank rows contain no observed outgoing transitions. These are conditional sample diagnostics, not real-eye accuracy, population inference, or model acceptance.](../../../output/figures/statistical_diagnostics.png){#fig:statistical-diagnostics width=100%}
 
 The statistical panel is intentionally information-dense, so
 [@fig:statistical-interpretation-ledger] records the companion interpretation
@@ -68,7 +68,7 @@ bands remain finite-sample empirical-CDF reference bands, bootstrap intervals
 remain report-level uncertainty summaries, and the N=1 range bridge remains a
 single-session scale check rather than device validation.
 
-![Historical participant-derived figure withheld from this synthetic-only review.](../../figures/statistical_interpretation_ledger-withheld.png){#fig:statistical-interpretation-ledger width=100%}
+![Statistical interpretation ledger generated from `output/figures/statistical_interpretation_ledger.json`. The rows map robust shape summaries, relative distribution comparison, CDF residual checks, bootstrap main-sequence uncertainty, spatial descriptors, scanpath transitions, idealized noise sensitivity, and the synthetic-to-empirical range bridge to their source artifacts, estimands, and explicit non-claims. The figure improves statistical readability without adding new evidence; it states what each statistic does not prove, including population physiology, posterior model truth, real-eye accuracy, and device validation.](../../../output/figures/statistical_interpretation_ledger.png){#fig:statistical-interpretation-ledger width=100%}
 
 The gallery now also includes gaze density, fixation heatmap, AOI dwell, event
 raster, pupil PSD, saccade-rate, microsaccade, and deterministic synthetic

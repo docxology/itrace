@@ -26,6 +26,8 @@
 | `summarize_empirical_pilot.py` | Pilot metrics JSON + N=1 diagnostic figure | `itrace.empirical` (metrics), `itrace.viz.empirical_pilot` (figure) | `uv run python scripts/summarize_empirical_pilot.py` |
 | `aggregate_empirical_sessions.py` | Repeated-session aggregate JSON + v1-readiness figure | `itrace.empirical` (aggregation), `itrace.viz.empirical_sessions` (figure) | `uv run python scripts/aggregate_empirical_sessions.py` |
 | `render_manuscript.py` | Manuscript render (token hydration + Pandoc/crossref/citeproc) | `itrace.manuscript` | `uv run python scripts/render_manuscript.py --metrics-json docs/verification_metrics.json` |
+| `standard_manuscript.py` | Regenerate public pages, validate or render the standard reader | `itrace.manuscript`, `itrace.published_reader` | `python scripts/standard_manuscript.py --root . --write-resolved`, then `--validate-only` |
+| `z_generate_manuscript_variables.py` | Prepare individual Template pages for synthetic review or the published reader | `itrace.manuscript`, `itrace.published_reader` | `uv run python scripts/z_generate_manuscript_variables.py` with optional `--published-reader` |
 | `audit_crossrefs.py` | Manuscript crossref/citation integrity audit (exit 1 on build-fatal) | `itrace.manuscript` | `uv run python scripts/audit_crossrefs.py` |
 | `verify.py` | Fail-fast gates with logs and source/runtime identity | `itrace.verification` | `uv run python scripts/verify.py --out-dir output/verification/new-run` |
 | `audit_release.py` | Release metadata and figure integrity | `itrace.release` | `uv run python scripts/audit_release.py` |
