@@ -7,8 +7,12 @@ publications, manuscript, ledgers, figures, and release evidence remain untouche
 
 ## Launch and measured setup
 
-Use an existing iTrace environment with the `capture` and `web` extras. Select
-private storage outside the public checkout for the manifest, PNGs, identifiers,
+Use an existing iTrace environment with the `capture` and `web` extras. Complete
+[webcam model setup](../README.md#webcam-model-setup) in the shell that runs
+the probe and study. The preflight checks module availability without loading
+the model.
+
+Select private storage outside the public checkout for the manifest, PNGs, identifiers,
 answers, and all session/report output. The placeholders below are operator
 choices, not bundled data or repository directories.
 
@@ -153,11 +157,17 @@ manifest. No raw webcam video or persisted eye-crop images are written; a transi
 eye preview can be displayed during preparation. These derived records are still
 private data, not anonymization guarantees.
 
-Escape or **Stop session** aborts collection. Tab hiding, viewport changes,
-fullscreen exit, capture faults, or browser connection loss invalidate readiness.
-Stop and retain the partial session; start a new session after resolving the
-cause. Do not treat a reload/reconnect as resuming scored trials. Connection-loss
-handling does not promise an exact hardware shutdown deadline.
+Escape or **Stop session** aborts collection. If the capture worker receives
+Stop while loading the detector, it closes the detector without opening the
+camera. If the camera is already opening, the worker releases it without
+starting a read. A read already in progress can finish and its sample is
+retained. Wait for cleanup before starting a new session.
+
+Tab hiding, viewport changes, fullscreen exit, capture faults, or browser
+connection loss invalidate readiness. Stop and retain the partial session.
+Start a new session after resolving the cause. Do not treat a reload or
+reconnect as resuming scored trials. Connection-loss handling does not
+promise an exact hardware shutdown deadline.
 
 The recovery panel's **Save records and start a new session** first saves the
 stopped session, then allocates a separate session directory and capture service.

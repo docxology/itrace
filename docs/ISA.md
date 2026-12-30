@@ -13,6 +13,22 @@ updated: 2026-10-16T00:00:00Z
 
 # ISA — iTrace: Open-Source Webcam Eye-Movement Analysis Toolkit
 
+## MediaPipe capture compatibility (current development)
+
+The optional capture shell uses Tasks Face Landmarker with an
+[explicit local model](../README.md#webcam-model-setup) and retains legacy
+Face Mesh when available without a configured model. A stream supplies
+increasing milliseconds to Tasks. Capture timestamps remain in their original
+seconds and preserve the selected origin. Both detectors feed the same iris
+geometry and missing-face handling. Study capture checks the current epoch's
+stop signal after detector setup and before each camera read. A read already
+in progress remains with its original owner. The diagnostic `live-html`
+stream keeps a relative time origin. It observes WebSocket disconnects during
+startup, discards late frames before either diagnostic buffer can retain them
+and refuses a second stream until the previous owner exits. The
+[headless checks](DEVELOPMENT.md#headless-capture-checks) cover this interface
+separately from the historical verification below.
+
 ## Private visual-study interface (current development)
 
 The [private-study protocol](PRIVATE_STUDY.md) documents a separate local

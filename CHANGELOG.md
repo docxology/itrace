@@ -6,6 +6,16 @@ All notable changes to `itrace` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Align the lockfile with the updated dependency floors. Webcam capture now
+  supports MediaPipe Tasks with a [local Face Landmarker model](README.md#webcam-model-setup)
+  and keeps legacy Face Mesh available.
+- Honor Stop during study detector startup or camera opening before starting
+  acquisition. Reject network share paths and model URIs before file access.
+- Observe diagnostic `live-html` disconnects during webcam startup. Discard
+  late frames and block a new stream until the previous owner exits.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added

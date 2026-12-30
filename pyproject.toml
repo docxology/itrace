@@ -36,7 +36,7 @@ dependencies = [
     "numpy>=2.5.5",
     "scipy>=1.18.1",
     "pandas>=3.1.2",
-    "typer>=0.29.4",
+    "typer>=0.29.5",
 ]
 
 [project.optional-dependencies]
@@ -44,27 +44,27 @@ dependencies = [
 # test suite must succeed with NONE of these installed.
 capture = [
     "opencv-python>=5.1.0.95",
-    "mediapipe>=1.4.0,<1.4.1",
+    "mediapipe>=1.5.0,<1.5.1",
 ]
 # Live dashboard + publication figures.
 dashboard = [
-    "streamlit>=1.68.0",
-    "plotly>=7.2.0",
+    "streamlit>=1.69.0",
+    "plotly>=7.3.0",
 ]
 figures = [
     "matplotlib>=3.11.2",
 ]
 web = [
-    "fastapi>=0.168.3",
+    "fastapi>=0.168.4",
     "uvicorn[standard]>=0.58.0",
 ]
 all = [
     "opencv-python>=5.1.0.95",
-    "mediapipe>=1.4.0,<1.4.1",
-    "streamlit>=1.68.0",
-    "plotly>=7.2.0",
+    "mediapipe>=1.5.0,<1.5.1",
+    "streamlit>=1.69.0",
+    "plotly>=7.3.0",
     "matplotlib>=3.11.2",
-    "fastapi>=0.168.3",
+    "fastapi>=0.168.4",
     "uvicorn[standard]>=0.58.0",
 ]
 dev = [
@@ -74,12 +74,12 @@ dev = [
     "ruff>=0.17.8",
     "mypy>=2.5.0",
     "matplotlib>=3.11.2",
-    "fastapi>=0.168.3",
+    "fastapi>=0.168.4",
     # Starlette/FastAPI TestClient uses httpx2 in current releases. Keep this
     # in dev rather than the runtime web extra so local serving has a smaller
     # network-client dependency surface.
     "httpx>=0.29.0",
-    "httpx2>=2.18.1",
+    "httpx2>=2.18.2",
     "uvicorn[standard]>=0.58.0",
 ]
 

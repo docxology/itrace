@@ -13,7 +13,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from typing import Final, Protocol, TypedDict, runtime_checkable
 
-from ..capture import LiveFrameSample
+from ..capture import LiveFrameSample, WebcamSource, native_stderr
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -94,6 +94,30 @@ class CaptureService:
         self._event = CaptureEvent()
         self._latest: LiveFrameSample | None = None
         self._preview_pending = False
+
+    @classmethod
+    def _study_webcam(
+        cls,
+        on_frame: Callable[[LiveFrameSample, str, float], None],
+        on_state: Callable[[bool, str, str | None], None],
+        *,
+        backend_logs: bool,
+        source_type: type[WebcamSource] = WebcamSource,
+    ) -> CaptureService:
+        """Bind each study stream to its own stop event and the absolute host clock."""
+
+        def factory(camera: int, limit: int | None) -> Iterator[LiveFrameSample]:
+            with native_stderr(backend_logs):
+                # start() replaces the event only after the previous owner exits.
+                source = source_type(
+                    camera_index=camera,
+                    timestamp_origin_s=0.0,
+                    _stop_requested=owner._stop.is_set,
+                )
+                yield from source.live_frames(max_frames=limit)
+
+        owner = cls(factory, on_frame, on_state)
+        return owner
 
     def start(self, camera_index: int, max_frames: int | None = None) -> str:
         """Claim the camera and return its epoch without opening hardware here."""
