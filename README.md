@@ -698,8 +698,10 @@ pixel-variance checks for generated figure artifacts.
 
 ## Status
 
-`working/` project (standalone, self-contained), v0.5.0. Current gate metrics
-live in [`docs/verification_metrics.json`](docs/verification_metrics.json):
+The development version is v2026.12.31 (planned). The latest archived software
+is [v0.5.0](docs/releases/v0.5.0.md). See the [archived citation and deposit
+metadata](docs/releases/v0.5.0/README.md) when citing that software.
+Historical gate metrics live in [`docs/verification_metrics.json`](docs/verification_metrics.json):
 tests, coverage, `ruff`, `ruff format`, `mypy --strict`, lockfile, and render
 evidence are kept in that ledger. License and citation metadata are recorded in
 [`LICENSE`](LICENSE) and [`CITATION.cff`](CITATION.cff).

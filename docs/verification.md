@@ -33,7 +33,8 @@ regeneration and separate output directories for Template builds.
 
 ## Expected results
 
-Version 0.5.0 is consistent across `pyproject.toml`, `src/itrace/version.py` (re-exported as `itrace.__version__`), `CITATION.cff`, `docs/manuscript/config.yaml`, and `CHANGELOG.md`. The manuscript validator reports all checks passing;
-the repository-standard tests pass; the repository's own test suite passes as
-recorded in its CI or local run. Do not hand-edit generated artifacts such as
+The planned version 2026.12.31 agrees across the package, lockfile, citation,
+manuscript configuration and changelog. The [v0.5.0 metadata](releases/v0.5.0/README.md)
+retains its date and DOI. Check the manuscript validator and
+repository-standard test results alongside the current CI or local run. Do not hand-edit generated artifacts such as
 `docs/api/index.md` or `output/manuscript/render_manifest.json`.

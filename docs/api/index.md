@@ -84,7 +84,7 @@ Package: `itrace` (98 module file(s))
 - `itrace.validation` — Synthetic-domain validation and live-recording diagnostics.
 - `itrace.velocity` — Velocity estimation from position time-series.
 - `itrace.verification` — 
-- `itrace.version` — Single source of truth for the package version.
+- `itrace.version` — Development version and published software identity.
 - `itrace.viz.__init__` — Visualization subpackage for iTrace.
 - `itrace.viz.dashboard` — Multi-panel session dashboard.
 - `itrace.viz.distributions` — Distribution and main-sequence diagnostic plots.
@@ -1403,7 +1403,7 @@ Two paths, matching the two ways gaze data arrives:
 
 ## `itrace.version`
 
-Single source of truth for the package version.
+Development version and published software identity.
 
 ## `itrace.viz.__init__`
 

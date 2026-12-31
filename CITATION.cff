@@ -1,26 +1,28 @@
 cff-version: 1.2.0
-message: "If you use iTrace, please cite the software repository and manuscript."
+message: "This is a planned development version. For published software, cite the archived v0.5.0 edition."
 title: "iTrace: verification-first webcam eye-movement analysis"
 authors:
   - family-names: "Friedman"
     given-names: "Daniel Ari"
-version: "0.5.0"
-date-released: "2026-10-15"
+version: "2026.12.31"
 license: MIT
-doi: "10.5281/zenodo.23403300"
 repository-code: "https://github.com/docxology/itrace"
 url: "https://github.com/docxology/itrace"
-identifiers:
-  - type: doi
-    value: "10.5281/zenodo.20614908"
-    description: "Concept DOI (all versions)"
-  - type: doi
-    value: "10.5281/zenodo.23403300"
-    description: "Version DOI (v0.5.0)"
-  - type: doi
-    value: "10.5281/zenodo.23419306"
-    description: "Corrected manuscript revision (2026-10-16; source commit 310be17)"
-abstract: "MIT-licensed source openly released at https://github.com/docxology/itrace. The v0.5.0 software baseline is archived at DOI 10.5281/zenodo.23403300; the corrected manuscript from source commit 310be17 is archived at DOI 10.5281/zenodo.23419306 (concept DOI 10.5281/zenodo.20614908)."
+references:
+  - type: software
+    title: "iTrace: verification-first webcam eye-movement analysis"
+    authors:
+      - family-names: "Friedman"
+        given-names: "Daniel Ari"
+    version: "0.5.0"
+    doi: "10.5281/zenodo.23403300"
+  - type: generic
+    title: "iTrace corrected manuscript"
+    authors:
+      - family-names: "Friedman"
+        given-names: "Daniel Ari"
+    doi: "10.5281/zenodo.23419306"
+abstract: "Planned MIT-licensed development build of iTrace, a toolkit for webcam-derived gaze, pupil and movement diagnostics."
 keywords:
   - eye-tracking
   - webcam

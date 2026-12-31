@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from itrace.release import release_issues, write_asset_manifest
-from itrace.version import __version__
+from itrace.version import PUBLISHED_VERSION, __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +20,10 @@ def release_tree(tmp_path: Path) -> Path:
         "uv.lock",
         "CITATION.cff",
         ".zenodo.json",
+        "codemeta.json",
+        f"docs/releases/v{PUBLISHED_VERSION}/.zenodo.json",
+        f"docs/releases/v{PUBLISHED_VERSION}/CITATION.cff",
+        f"docs/releases/v{PUBLISHED_VERSION}/codemeta.json",
         "README.md",
         "docs/verification_metrics.json",
         "docs/figure_manifest.json",
@@ -28,7 +32,7 @@ def release_tree(tmp_path: Path) -> Path:
         "docs/manuscript/00_abstract.md",
         "docs/releases/retained-render/_build.md",
         "docs/releases/retained-render/_build.pdf",
-        f"docs/releases/v{__version__}.md",
+        f"docs/releases/v{PUBLISHED_VERSION}.md",
     ):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +100,86 @@ def test_release_gate_rejects_corruption(release_tree: Path, damage: str) -> Non
     assert release_issues(release_tree)
 
 
+@pytest.mark.parametrize("name", ["CITATION.cff", ".zenodo.json", "codemeta.json"])
+def test_archived_sidecars_reject_version_drift(release_tree: Path, name: str) -> None:
+    source = release_tree / f"docs/releases/v{PUBLISHED_VERSION}" / name
+    source.write_text(source.read_text().replace(PUBLISHED_VERSION, __version__))
+    assert any(name in issue for issue in release_issues(release_tree))
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        'doi: "10.5281/zenodo.23403300"',
+        'date-released: "2026-10-15"',
+        'identifiers: [{type: doi, value: "10.5281/zenodo.23403300"}]',
+    ],
+)
+def test_development_citation_cannot_claim_release(release_tree: Path, claim: str) -> None:
+    source = release_tree / "CITATION.cff"
+    source.write_text(source.read_text() + claim + "\n")
+    assert any("CITATION.cff" in issue for issue in release_issues(release_tree))
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        '"doi": "10.5281/zenodo.23403300"',
+        'date-released : "2026-10-15"',
+        'version: "0.5.0"',
+        '"identifiers": [{type: doi, value: "10.5281/zenodo.23403300"}]',
+        '<<: {doi: "10.5281/zenodo.23403300"}',
+    ],
+)
+def test_noncanonical_release_claims_are_rejected(release_tree: Path, claim: str) -> None:
+    source = release_tree / "CITATION.cff"
+    source.write_text(source.read_text() + claim + "\n")
+    assert any("CITATION.cff" in issue for issue in release_issues(release_tree))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "CITATION.cff",
+        ".zenodo.json",
+        f"docs/releases/v{PUBLISHED_VERSION}/CITATION.cff",
+        f"docs/releases/v{PUBLISHED_VERSION}/.zenodo.json",
+    ],
+)
+def test_corrected_manuscript_doi_is_bound(release_tree: Path, name: str) -> None:
+    source = release_tree / name
+    text = source.read_text()
+    assert "10.5281/zenodo.23419306" in text
+    source.write_text(text.replace("10.5281/zenodo.23419306", "10.5281/zenodo.23419307"))
+    assert any(name in issue for issue in release_issues(release_tree))
+
+
+@pytest.mark.parametrize("name", ["CITATION.cff", "codemeta.json", ".zenodo.json"])
+def test_archived_bytes_are_bound(release_tree: Path, name: str) -> None:
+    source = release_tree / f"docs/releases/v{PUBLISHED_VERSION}" / name
+    source.write_bytes(source.read_bytes() + b"\n")
+    assert any(name in issue for issue in release_issues(release_tree))
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (f'version: "{__version__}"', 'version: "0.5.0"'),
+        (f'intended_version: "{__version__}"', 'intended_version: "0.5.0"'),
+        ('release_status: "unreleased"', 'release_status: "released"'),
+        ('last_published_version: "0.5.0"', 'last_published_version: "0.4.1"'),
+        ("publication:", 'publication:\n  doi: "10.5281/zenodo.23403300"'),
+        (f'"{__version__}"', '"0.5.0"'),
+    ],
+)
+def test_manuscript_identity_is_bound(release_tree: Path, before: str, after: str) -> None:
+    config = release_tree / "docs/manuscript/config.yaml"
+    text = config.read_text()
+    assert before in text
+    config.write_text(text.replace(before, after))
+    assert any("docs/manuscript/config.yaml" in issue for issue in release_issues(release_tree))
+
+
 def test_asset_inventory_binds_exact_commit_and_bytes(tmp_path: Path) -> None:
     payload = b"actual release bytes"
     (tmp_path / "package.whl").write_bytes(payload)
@@ -103,6 +187,8 @@ def test_asset_inventory_binds_exact_commit_and_bytes(tmp_path: Path) -> None:
     receipt = json.loads(manifest.read_text())
     assert receipt["commit"] == "a" * 40
     assert receipt["version"] == __version__
+    assert __version__ != PUBLISHED_VERSION
+    assert receipt["doi"] is None
     expected = hashlib.sha256(payload).hexdigest()
     assert receipt["files"][0] == {"name": "package.whl", "bytes": len(payload), "sha256": expected}
     assert (tmp_path / "SHA256SUMS").read_text() == f"{expected}  package.whl\n"

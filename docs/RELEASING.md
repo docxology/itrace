@@ -4,6 +4,23 @@ A release binds the software, manuscript, evidence, and version DOI to one Git
 commit. Local gates, hosted CI, and publication are separate results. A failed
 gate blocks publication and remains part of the evidence.
 
+## Development builds
+
+The planned package version uses `YYYY.MM.DD`. Root metadata describes the
+development checkout. Keep its citation and deposit metadata free of release
+dates and version DOIs until publication. The reader still cites the
+[archived software](releases/v0.5.0/README.md). The audit checks development
+metadata and the archived evidence separately. Build inventories report the
+development version with a null DOI until the software identity is published.
+A passing audit does not authorize a deposit.
+
+The dependency-free release audit reads plain YAML keys with two-space
+indentation, one-line values and double-quoted version and DOI strings. Keep
+the software and manuscript references in that order. Run the repository
+standard tests for the complete YAML and rendering checks. The archived
+sidecars are pinned by SHA-256 in `src/itrace/release.py`. Compare the original
+bytes with the reviewed Git revision before binding another edition.
+
 ## Manuscript-only revisions
 
 A corrected manuscript can be archived as a new version of the existing Zenodo
@@ -31,7 +48,10 @@ route. The steps below describe a full software release.
 3. Update `src/itrace/version.py`, `pyproject.toml`, the root package entry in
    `uv.lock`, `CITATION.cff`, `.zenodo.json`, the current verification ledger and
    traceability matrix, README, abstract, cover date, and versioned release notes.
-   Keep historical release notes and evidence unchanged. `CITATION.cff` cites
+   When promoting a new software version, update
+   `PUBLISHED_VERSION` and the release gate together with the verified DOI,
+   the published sidecars and the corresponding tests. Keep historical
+   release notes and evidence unchanged. `CITATION.cff` cites
    the version DOI and also lists the all-version concept DOI.
 4. Run the full development suite and the core-only suite, recording actual
    counts, coverage, skips, and runtime failures. Refresh the ledger from those

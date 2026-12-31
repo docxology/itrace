@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use iTrace, please cite the software repository and manuscript."
+title: "iTrace: verification-first webcam eye-movement analysis"
+authors:
+  - family-names: "Friedman"
+    given-names: "Daniel Ari"
+version: "0.5.0"
+date-released: "2026-10-15"
+license: MIT
+doi: "10.5281/zenodo.23403300"
+repository-code: "https://github.com/docxology/itrace"
+url: "https://github.com/docxology/itrace"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.20614908"
+    description: "Concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.23403300"
+    description: "Version DOI (v0.5.0)"
+  - type: doi
+    value: "10.5281/zenodo.23419306"
+    description: "Corrected manuscript revision (2026-10-16; source commit 310be17)"
+abstract: "MIT-licensed source openly released at https://github.com/docxology/itrace. The v0.5.0 software baseline is archived at DOI 10.5281/zenodo.23403300; the corrected manuscript from source commit 310be17 is archived at DOI 10.5281/zenodo.23419306 (concept DOI 10.5281/zenodo.20614908)."
+keywords:
+  - eye-tracking
+  - webcam
+  - gaze
+  - saccades
+  - pupillometry
+  - open-source

@@ -2,7 +2,7 @@
 paper:
   title: "iTrace: an algorithmically verified open-source core for webcam gaze, saccade, and pupil analysis"
   date: "October 15, 2026"
-  version: "0.5.0"
+  version: "2026.12.31"
   cover:
     image: "output/figures/cover_visual.png"
     alt: "An illustrated eye links the local analysis core to gaze, saccade and pupil measurements."
@@ -12,6 +12,9 @@ authors:
     affiliations:
       - "Active Inference Institute"
 publication:
+  release_status: "unreleased"
+  intended_version: "2026.12.31"
+  last_published_version: "0.5.0"
   repository_url: "https://github.com/docxology/itrace"
   repository_label: "Source repository"
 metadata:
