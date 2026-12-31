@@ -5,6 +5,11 @@ their original numbers. Entries follow [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Security
+
+- Update the locked Pillow dependency to 13.0.0 to clear published high and
+  critical decoder advisories.
+
 The changes below target the planned development version.
 
 ## [2026.12.31] (planned)
