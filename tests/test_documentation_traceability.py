@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from itrace.version import __version__
+from itrace.version import PUBLISHED_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "TRACEABILITY_MATRIX.json"
@@ -60,7 +60,7 @@ def _resolve_symbol(symbol: str) -> object:
 def test_traceability_matrix_schema_and_boundaries() -> None:
     payload = _load_matrix()
     assert payload["kind"] == "itrace_documentation_visualization_analysis_traceability"
-    assert payload["version"] == __version__
+    assert payload["version"] == PUBLISHED_VERSION
     assert "Device-level accuracy requires" in payload["truth_boundary"]
 
     claim_ids: set[str] = set()

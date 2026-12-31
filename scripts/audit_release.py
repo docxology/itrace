@@ -20,7 +20,7 @@ def main() -> int:
     for issue in issues:
         print(issue)
     if not issues:
-        print("Release metadata and artifact integrity passed.")
+        print("Development metadata and archived artifact integrity passed.")
     return int(bool(issues))
 
 

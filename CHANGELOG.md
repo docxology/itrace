@@ -1,10 +1,19 @@
 # Changelog
 
-All notable changes to `itrace` are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+iTrace uses calendar versions for new development. Released versions retain
+their original numbers. Entries follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+The changes below target the planned development version.
+
+## [2026.12.31] (planned)
+
+### Changed
+
+- Use the planned date for the package and the development reader. Keep the
+  v0.5.0 software DOI and release evidence separate from development builds.
+  See [release metadata](docs/releases/v0.5.0/README.md) for the preserved files.
 
 ### Fixed
 

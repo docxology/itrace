@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "name": "itrace",
   "description": "Documentation \u00b7 Manuscript",
-  "version": "0.5.0",
+  "version": "2026.12.31",
   "license": "https://spdx.org/licenses/MIT",
   "codeRepository": "https://github.com/docxology/itrace",
   "author": [

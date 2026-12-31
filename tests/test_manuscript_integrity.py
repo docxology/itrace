@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from itrace.version import RELEASE_DATE, VERSION_DOI, __version__
+from itrace.version import PUBLISHED_VERSION, RELEASE_DATE, VERSION_DOI, __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = ROOT / "docs" / "manuscript"
@@ -395,7 +395,9 @@ def test_release_license_and_citation_metadata_are_consistent() -> None:
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     zenodo = json.loads((ROOT / ".zenodo.json").read_text(encoding="utf-8"))
-    release_notes = (ROOT / "docs" / "releases" / f"v{__version__}.md").read_text(encoding="utf-8")
+    release_notes = (ROOT / "docs" / "releases" / f"v{PUBLISHED_VERSION}.md").read_text(
+        encoding="utf-8"
+    )
     abstract = (MANUSCRIPT / "00_abstract.md").read_text(encoding="utf-8")
 
     assert license_name == "MIT"
@@ -406,10 +408,17 @@ def test_release_license_and_citation_metadata_are_consistent() -> None:
     assert "license: MIT" in citation
     assert f'repository-code: "{repository}"' in citation
     assert f'url: "{repository}"' in citation
-    assert f'date-released: "{RELEASE_DATE}"' in citation
+    previous = ROOT / "docs" / "releases" / f"v{PUBLISHED_VERSION}"
+    original = (previous / "CITATION.cff").read_text(encoding="utf-8")
+    assert f'date-released: "{RELEASE_DATE}"' in original
+    assert f'doi: "{VERSION_DOI}"' in original
+    assert "date-released:" not in citation
+    assert not re.search(r"^doi:", citation, re.MULTILINE)
+    assert f'    doi: "{VERSION_DOI}"' in citation
     assert zenodo["version"] == pyproject["project"]["version"]
     assert zenodo["license"] == "mit"
-    assert zenodo["publication_date"] == RELEASE_DATE
+    assert "publication_date" not in zenodo
+    assert json.loads((previous / ".zenodo.json").read_text())["publication_date"] == RELEASE_DATE
     assert zenodo["access_right"] == "open"
     assert zenodo["upload_type"] == "software"
     assert any(
@@ -422,7 +431,7 @@ def test_release_license_and_citation_metadata_are_consistent() -> None:
     assert "MIT License" in license_text
     assert "Permission is hereby granted" in license_text
     assert "Copyright (c) 2026 Daniel Ari Friedman" in license_text
-    assert f"iTrace v{__version__}" in release_notes
+    assert f"iTrace v{PUBLISHED_VERSION}" in release_notes
     assert repository in release_notes
     assert VERSION_DOI in release_notes
     assert "10.5281/zenodo.20614908" in release_notes
