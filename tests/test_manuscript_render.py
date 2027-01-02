@@ -33,7 +33,9 @@ def test_tokens_require_explicit_sources(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="verification metrics"):
         load_metric_tokens(metrics)
     metrics.write_text('{"test_count": 3, "demo_amplitude": "10", "coverage_pct": "95.0%"}')
-    assert load_metric_tokens(metrics)["TEST_COUNT"] == "3"
+    tokens = load_metric_tokens(metrics)
+    assert list(tokens) == ["COVERAGE_PCT", "DEMO_AMPLITUDE", "TEST_COUNT"]
+    assert tokens["TEST_COUNT"] == "3"
     for loader in (load_empirical_tokens, load_empirical_session_tokens):
         assert all("unavailable" in v for v in loader(tmp_path / "absent.json").values())
         metrics.write_text(json.dumps({"manuscript_tokens": {}}))

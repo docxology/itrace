@@ -167,7 +167,7 @@ def load_metric_tokens(path: Path) -> dict[str, str]:
     if not isinstance(payload, dict) or not required <= payload.keys():
         msg = "verification metrics require demo_amplitude, test_count, and coverage_pct"
         raise ValueError(msg)
-    return {key.upper(): str(payload[key]) for key in required}
+    return {key.upper(): str(payload[key]) for key in sorted(required)}
 
 
 def _empirical_tokens(path: Path, keys: tuple[str, ...]) -> dict[str, str]:
