@@ -5,6 +5,11 @@ their original numbers. Entries follow [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Fixed
+
+- Write manuscript verification metrics in the same order across Python hash
+  seeds so repeated builds produce identical `manuscript_variables.json` files.
+
 ### Security
 
 - Update the locked Pillow dependency to 13.0.0 to clear published high and

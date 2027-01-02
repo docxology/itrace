@@ -39,6 +39,11 @@ the figure manifest. The synthetic Template review must still prepare without
 the resolved pages, retained reader or four historical panels. These checks
 preserve the scope and numerical claims of the recorded evidence.
 
+The [published reader](PUBLISHED_READER.md) and synthetic review write the
+three verification metrics to `manuscript_variables.json` in alphabetical
+order by token name. With identical inputs, changing `PYTHONHASHSEED` must
+leave the file byte for byte unchanged.
+
 ## Private visual-study interface (current development)
 
 The [private-study protocol](PRIVATE_STUDY.md) documents a separate local
