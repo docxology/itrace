@@ -89,3 +89,15 @@ def test_analysis_config_helpers(tmp_path) -> None:
     p2.write_text("123")
     with pytest.raises(ValueError, match="analysis config JSON"):
         analysis_config_from_json(p2)
+
+
+@pytest.mark.parametrize("value", [[], {}])
+def test_structured_values_receive_field_specific_errors(value: object) -> None:
+    from itrace.config import CalibrationConfig, analysis_config_from_mapping
+
+    with pytest.raises(ValueError, match="method"):
+        analysis_config_from_mapping({"detection": {"method": value}})
+    with pytest.raises(ValueError, match="method"):
+        CalibrationConfig(method=value)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="polynomial_degree"):
+        CalibrationConfig(polynomial_degree=value)  # type: ignore[arg-type]
