@@ -169,6 +169,11 @@ def stats(
     ``quality`` block mirrors ``robust_gaze_quality`` fields so callers can
     audit dropout, jitter, long gaps, and timestamp monotonicity.
     """
+    if family not in distributions.FAMILIES:
+        choices = ", ".join(distributions.FAMILIES)
+        msg = f"unknown family {family!r}; expected one of {choices}"
+        raise typer.BadParameter(msg, param_hint="--family")
+
     gaze = io.read_gaze_csv(gaze_csv)
     pstream = io.read_pupil_csv(pupil_csv) if pupil_csv is not None else None
     cfg = _config_with_cli_overrides(config_json, velocity_threshold=velocity_threshold)

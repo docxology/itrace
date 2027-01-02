@@ -10,6 +10,7 @@ import json
 
 import numpy as np
 import pytest
+from typer.testing import CliRunner
 
 from itrace import cli, io
 from itrace.synthetic import gaze_with_saccade, pupil_sine_with_blink
@@ -56,6 +57,22 @@ def test_stats_command_skips_fit_with_few_saccades(tmp_path) -> None:
     data = json.loads(out.read_text())
     assert "amplitude_fit" not in data
     assert "descriptive" in data
+
+
+def test_stats_cli_rejects_unknown_family_with_few_saccades(tmp_path) -> None:
+    gaze, _ = gaze_with_saccade(amplitude_deg=10.0)
+    gaze_csv = io.write_gaze_csv(gaze, tmp_path / "gaze.csv")
+    out = tmp_path / "stats.json"
+
+    result = CliRunner().invoke(
+        cli.app,
+        ["stats", str(gaze_csv), "--out", str(out), "--family", "gammmma"],
+    )
+
+    assert result.exit_code == 2
+    assert "--family" in result.output
+    assert "gammmma" in result.output
+    assert not out.exists()
 
 
 def test_figures_command_writes_dashboard_png(tmp_path) -> None:
