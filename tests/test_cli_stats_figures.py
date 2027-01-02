@@ -7,6 +7,7 @@ written to real temp CSVs, and their JSON / PNG outputs are read back.
 from __future__ import annotations
 
 import json
+import re
 
 import numpy as np
 import pytest
@@ -70,8 +71,9 @@ def test_stats_cli_rejects_unknown_family_with_few_saccades(tmp_path) -> None:
     )
 
     assert result.exit_code == 2
-    assert "--family" in result.output
-    assert "gammmma" in result.output
+    diagnostic = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "unknown family" in diagnostic
+    assert "gammmma" in diagnostic
     assert not out.exists()
 
 
