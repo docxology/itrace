@@ -262,7 +262,7 @@ class CalibrationConfig:
         if self.method not in ("affine", "polynomial"):
             msg = f"method must be 'affine' or 'polynomial'; got {self.method!r}"
             raise ValueError(msg)
-        if self.polynomial_degree not in (2, 3):
+        if self.polynomial_degree not in {2, 3}:
             msg = "polynomial_degree must be 2 or 3"
             raise ValueError(msg)
         if self.target_range_deg <= 0.0:

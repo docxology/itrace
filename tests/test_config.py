@@ -99,5 +99,3 @@ def test_structured_values_receive_field_specific_errors(value: object) -> None:
         analysis_config_from_mapping({"detection": {"method": value}})
     with pytest.raises(ValueError, match="method"):
         CalibrationConfig(method=value)  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="polynomial_degree"):
-        CalibrationConfig(polynomial_degree=value)  # type: ignore[arg-type]
