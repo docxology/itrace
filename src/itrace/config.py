@@ -63,7 +63,7 @@ class DetectionConfig:
 
     def __post_init__(self) -> None:
         _validate_scalar_fields(self)
-        if self.method not in {"ivt", "adaptive_ivt"}:
+        if self.method not in ("ivt", "adaptive_ivt"):
             msg = f"method must be 'ivt' or 'adaptive_ivt'; got {self.method!r}"
             raise ValueError(msg)
         if self.velocity_threshold_deg_s < 0.0:
@@ -259,7 +259,7 @@ class CalibrationConfig:
 
     def __post_init__(self) -> None:
         _validate_scalar_fields(self)
-        if self.method not in {"affine", "polynomial"}:
+        if self.method not in ("affine", "polynomial"):
             msg = f"method must be 'affine' or 'polynomial'; got {self.method!r}"
             raise ValueError(msg)
         if self.polynomial_degree not in {2, 3}:
